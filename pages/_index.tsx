@@ -3,7 +3,7 @@ import * as maplibregl from "maplibre-gl";
 import { setWorkerUrl } from "maplibre-gl";
 // @ts-ignore Vite resolves this worker URL at build time.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 setWorkerUrl(workerUrl);
@@ -93,7 +93,6 @@ const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1
 export default function HomePage() {
   const mapNode = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const markerRefs = useRef<Marker[]>([]);
   const [place, setPlace] = useState<Place>(moroccoLocations[0]);
   const [layer, setLayer] = useState<Layer>("temperature");
   const [hour, setHour] = useState(0);
@@ -114,9 +113,9 @@ export default function HomePage() {
   const forecast = forecastQuery.data;
   const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => new Date(t).getTime() >= Date.now()) : 0;
   const firstIndex = Math.max(0, rawFirstIndex);
-  const hourIndices = Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1)));
-  const visibleHourIndices = selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices;
-  const hourLabels = visibleHourIndices.map(i => forecast ? new Date(forecast.hourly.time[i]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--:--");
+  const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
+  const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
+  const hourLabels = useMemo(() => visibleHourIndices.map(i => forecast ? new Date(forecast.hourly.time[i]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--:--"), [visibleHourIndices, forecast?.hourly.time, clockFormat]);
   const selectedForecastIndex = visibleHourIndices[hour] ?? 0;
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.precipitation[selectedForecastIndex];
@@ -128,7 +127,7 @@ export default function HomePage() {
   const windValue = (v: number) => windUnit === "mph" ? `${Math.round(v * 0.621371)} mph` : windUnit === "ms" ? `${(v / 3.6).toFixed(1)} m/s` : `${Math.round(v)} km/h`;
   const rainValue = (v: number) => rainUnit === "in" ? `${(v / 25.4).toFixed(2)} in` : `${v.toFixed(1)} mm`;
   const displayValue = selectedValue == null ? (forecastQuery.isLoading ? "…" : "—") : layer === "temperature" ? tempValue(selectedValue) : layer === "precipitation" ? rainValue(selectedValue) : layer === "wind" ? windValue(selectedValue) : layer === "snow" ? `${selectedValue.toFixed(1)} cm` : `${Math.round(selectedValue)}%`;
-  const dailyRows = forecast?.daily.time.slice(0, 5).map((date, i) => ({ date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i] })) ?? [];
+  const dailyRows = useMemo(() => forecast?.daily.time.slice(0, 5).map((date, i) => ({ date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i] })) ?? [], [forecast?.daily]);
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return;
     const map = new maplibregl.Map({
@@ -139,34 +138,54 @@ export default function HomePage() {
       minZoom: 3,
       maxZoom: 13,
       maxBounds: [[-17.5, 20.5], [1.5, 37.8]],
+      renderWorldCopies: false,
       attributionControl: false,
       fadeDuration: 0,
       refreshExpiredTiles: false,
-      maxTileCacheSize: 96,
+      maxTileCacheSize: 64,
       trackResize: true,
+      canvasContextAttributes: { antialias: false, preserveDrawingBuffer: false, powerPreference: "high-performance" },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     map.on("error", (event) => {
-      console.error("Morocco WX basemap error:", event.error || event);
+      console.warn("Morocco WX map resource error:", event.error || event);
     });
     map.on("load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
-      markerRefs.current = moroccoLocations.map((p) => {
-        const el = document.createElement("button");
-        el.type = "button";
-        el.textContent = "";
-        el.setAttribute("aria-label", `Show forecast for ${p.name}`);
-        el.title = p.name;
-        el.style.cssText = "display:block;box-sizing:border-box;width:12px;height:12px;min-width:12px;padding:0;margin:0;border:2px solid #ffffff;border-radius:50%;background:#1677ff;box-shadow:0 0 0 3px #1677ff33,0 2px 8px #0008;cursor:pointer;appearance:none;-webkit-appearance:none;line-height:0;font-size:0;overflow:hidden;text-indent:-9999px;";
-        el.addEventListener("click", (event) => { event.stopPropagation(); setPlace(p); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); });
-        return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(p.coords).addTo(map);
+      map.addSource("morocco-cities", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: moroccoLocations.map((p) => ({
+            type: "Feature" as const,
+            properties: { name: p.name },
+            geometry: { type: "Point" as const, coordinates: p.coords },
+          })),
+        },
       });
-      // City markers stay as clean blue dots at every zoom level.
-
+      map.addLayer({
+        id: "morocco-city-points",
+        type: "circle",
+        source: "morocco-cities",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 3, 7, 4.5, 12, 5.5],
+          "circle-color": "#1677ff",
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.5,
+          "circle-opacity": 0.96,
+        },
+      });
     });
+    map.on("click", "morocco-city-points", (event) => {
+      const cityName = event.features?.[0]?.properties?.name;
+      const selected = moroccoLocations.find((p) => p.name === cityName);
+      if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
+    });
+    map.on("mouseenter", "morocco-city-points", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "morocco-city-points", () => { map.getCanvas().style.cursor = ""; });
     mapRef.current = map;
-    return () => { markerRefs.current.forEach(marker => marker.remove()); markerRefs.current = []; map.remove(); mapRef.current = null; };
+    return () => { map.remove(); mapRef.current = null; };
   }, []);
 
   useEffect(() => {
