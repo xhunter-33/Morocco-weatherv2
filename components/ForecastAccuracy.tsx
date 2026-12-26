@@ -185,7 +185,7 @@ async function calculateAccuracy(
 
   const successful = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
   const rows = successful.flat().filter(row =>
-    row.temperatureMae != null || row.precipitationMae != null || row.windMae != null,
+    row.temperatureMae != null || row.precipitationMae != null || row.windMae != null || row.snowfallMae != null,
   );
   if (!rows.length) throw new Error("No model archives had enough matching data for this location");
   return { rows, start, end, availableModels: successful.length };
@@ -236,7 +236,7 @@ export default function ForecastAccuracy({
         </div>
         <span className={styles.tag}>BETA</span>
       </div>
-      <p className={styles.description}>Compares 1–3 day forecast runs with ERA5 reanalysis at this location. Leader cards use Day 1 only; detailed scores show each lead separately.</p>
+      <p className={styles.description}>Compares 1–3 day forecast runs with ERA5 reanalysis at this location. Leader cards use Day 1 only; detailed scores show each lead separately. Each metric reports its own matched hourly sample count.</p>
       {!started && (
         <button className={styles.runButton} type="button" onClick={() => setStarted(true)}>
           <Activity size={14}/> Run accuracy analysis
@@ -256,9 +256,10 @@ export default function ForecastAccuracy({
             <span>{query.data.start} → {query.data.end}</span>
           </div>
           <div className={styles.leaders}>
-            <div><span>Lowest Day 1 temperature MAE</span><strong>{leaders.temperature?.label ?? "—"}</strong><small>{round(leaders.temperature?.temperatureMae ?? null)} °C</small></div>
-            <div><span>Lowest Day 1 precipitation MAE</span><strong>{leaders.precipitation?.label ?? "—"}</strong><small>{round(leaders.precipitation?.precipitationMae ?? null)} mm</small></div>
-            <div><span>Lowest Day 1 wind MAE</span><strong>{leaders.wind?.label ?? "—"}</strong><small>{round(leaders.wind?.windMae ?? null)} km/h</small></div>
+            <div><span>Lowest Day 1 temperature MAE</span><strong>{leaders.temperature?.label ?? "—"}</strong><small>{round(leaders.temperature?.temperatureMae ?? null)} °C · {leaders.temperature?.temperatureSamples ?? 0} h</small></div>
+            <div><span>Lowest Day 1 precipitation MAE</span><strong>{leaders.precipitation?.label ?? "—"}</strong><small>{round(leaders.precipitation?.precipitationMae ?? null)} mm · {leaders.precipitation?.precipitationSamples ?? 0} h</small></div>
+            <div><span>Lowest Day 1 wind MAE</span><strong>{leaders.wind?.label ?? "—"}</strong><small>{round(leaders.wind?.windMae ?? null)} km/h · {leaders.wind?.windSamples ?? 0} h</small></div>
+            <div><span>Lowest Day 1 snowfall MAE</span><strong>{leaders.snow?.label ?? "—"}</strong><small>{round(leaders.snow?.snowfallMae ?? null)} cm · {leaders.snow?.snowfallSamples ?? 0} h</small></div>
           </div>
           <button type="button" className={styles.expandButton} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
             {expanded ? "Hide detailed scores" : "Show detailed scores"}
@@ -267,15 +268,15 @@ export default function ForecastAccuracy({
           {expanded && (
             <div className={styles.tableWrap}>
               <table className={styles.table}>
-                <thead><tr><th>Model · lead</th><th>Temp MAE</th><th>Temp bias</th><th>Rain MAE</th><th>Wind MAE</th><th>Snow MAE</th></tr></thead>
+                <thead><tr><th>Model · lead</th><th>Temp MAE</th><th>Temp bias</th><th>Precipitation MAE</th><th>Wind MAE</th><th>Snow MAE</th></tr></thead>
                 <tbody>{rows.map(row => (
                   <tr key={`${row.model}-${row.lead}`}>
                     <td><strong>{row.label}</strong><small>Day {row.lead} · {row.temperatureSamples} h</small></td>
                     <td>{round(row.temperatureMae)}</td>
                     <td>{row.temperatureBias == null ? "—" : `${row.temperatureBias > 0 ? "+" : ""}${round(row.temperatureBias)}°`}</td>
-                    <td>{round(row.precipitationMae, 2)}</td>
-                    <td>{round(row.windMae)}</td>
-                    <td>{round(row.snowfallMae, 2)}</td>
+                    <td>{round(row.precipitationMae, 2)}<small>{row.precipitationSamples} h</small></td>
+                    <td>{round(row.windMae)}<small>{row.windSamples} h</small></td>
+                    <td>{round(row.snowfallMae, 2)}<small>{row.snowfallSamples} h</small></td>
                   </tr>
                 ))}</tbody>
               </table>

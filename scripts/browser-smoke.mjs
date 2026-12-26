@@ -80,14 +80,14 @@ try {
 
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
-  await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
-  await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /Precipitation.*mm/ }).click();
+  await page.getByText("PRECIPITATION", { exact: true }).waitFor({ timeout: 10000 });
   const mapBox = await page.locator(".maplibregl-canvas").boundingBox();
   const resultsBox = await page.locator("#weather-results").boundingBox();
   if (!mapBox || !resultsBox || resultsBox.y < mapBox.y + mapBox.height - 2) {
     throw new Error("Weather results are not positioned below the map");
   }
-  console.log("PASS weather layer picker selects Rain and results sit below the map");
+  console.log("PASS precipitation map layer selection and point forecast layout");
   await captureRuntime("weather layer picker");
 
   await page.getByRole("button", { name: "Settings" }).click();
@@ -119,10 +119,10 @@ try {
     return !!node && node.textContent?.trim() !== "CONNECTING";
   }, null, { timeout: 65000 });
   const forecastStatus = (await status.textContent())?.trim();
-  if (forecastStatus !== "LIVE FORECAST") {
-    throw new Error(`Point forecast did not reach live state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
+  if (forecastStatus !== "MODEL FORECAST") {
+    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
   }
-  console.log("PASS point forecast reaches the live UI");
+  console.log("PASS point forecast reaches the ready UI");
   await captureRuntime("live forecast");
 
   await page.waitForTimeout(2500);
