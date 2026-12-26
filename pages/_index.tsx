@@ -206,6 +206,7 @@ export default function HomePage() {
   }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
+  const selectedPrecipitation = forecast?.hourly.precipitation[selectedForecastIndex];
   const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
   const selectedSnow = forecast?.hourly.snowfall[selectedForecastIndex];
   const selectedCloud = forecast?.hourly.cloud_cover[selectedForecastIndex];
@@ -218,7 +219,7 @@ export default function HomePage() {
   const selectedLiftedIndex = forecast?.hourly.lifted_index[selectedForecastIndex];
   const selectedFreezingLevel = forecast?.hourly.freezing_level_height[selectedForecastIndex];
   const selectedVisibility = forecast?.hourly.visibility[selectedForecastIndex];
-  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
+  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedPrecipitation : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   // Show a small ±1° forecast band instead of implying false precision.
   // Example: 19°C becomes 18–20°C, and 9°C becomes 8–10°C.
   const tempValue = (v: number) => {
