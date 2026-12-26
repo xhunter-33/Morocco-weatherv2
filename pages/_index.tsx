@@ -529,6 +529,7 @@ export default function HomePage() {
     if (!weatherValidTimes.length || !selectedTime || !selectedLayer) {
       hideWeatherLayer();
       if (!weatherValidTimes.length) setWeatherMapStatus("ECMWF grid times unavailable");
+      else if (!selectedTime) setWeatherMapStatus("Waiting for forecast time");
       return;
     }
 
@@ -559,7 +560,9 @@ export default function HomePage() {
       hideWeatherLayer();
       const existing = map.getSource(sourceId) as { setUrl?: (url: string) => void } | undefined;
       if (existing?.setUrl) existing.setUrl(sourceUrl);
-      else if (!existing) {
+      else {
+        if (map.getLayer(layerId)) map.removeLayer(layerId);
+        if (existing) map.removeSource(sourceId);
         map.addSource(sourceId, { type: "raster", url: sourceUrl, tileSize: 256 });
         map.addLayer({ id: layerId, type: "raster", source: sourceId, layout: { visibility: "visible" }, paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 } });
       }
