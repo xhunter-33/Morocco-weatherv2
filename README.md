@@ -1,6 +1,6 @@
 # Morocco Weather
 
-A mobile-first weather website focused on Moroccan locations. Point forecasts use ECMWF IFS data through the Open-Meteo API.
+A mobile-first weather website focused on Moroccan locations. Point forecasts can use six global deterministic models through the Open-Meteo API, with separate multi-model ensemble guidance.
 
 ## Live website
 
@@ -47,6 +47,13 @@ A diagnostic that is unavailable for a model is normalized to a null time series
 ## Current known limitation
 
 The precipitation layer uses ECMWF IFS gridded forecast tiles when the matching grid timestep is available. Temperature, wind, snow and cloud selections currently update the selected point forecast only; they are not full-map gridded overlays. Map taps and device location are checked against an approximate Morocco coverage outline, not an authoritative administrative boundary. Official DGM vigilance is linked directly because no stable public alert-data endpoint could be verified for automatic in-app import. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
+
+## Forecast exploration
+
+- Hourly precipitation chart for the next 24 visible forecast hours, with missing values kept distinct from zero.
+- Ensemble spread summary showing the range of precipitation-member frequencies and the across-system temperature envelope; these are guidance-spread indicators, not calibrated confidence scores.
+- Forecast date and time labels preserve the selected location's local forecast clock, independent of the device timezone.
+- Ensemble requests are deferred until the ensemble panel approaches the viewport to reduce initial mobile network and CPU load.
 
 ## Reliability features
 
