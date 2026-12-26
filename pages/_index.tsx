@@ -10,7 +10,7 @@ import { Input } from "../components/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
 import styles from "./_index.module.css";
 import { Activity, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Compass, Crosshair, ChevronDown, Droplets, HelpCircle, LocateFixed, Map as MapIcon, Menu, RefreshCw, Search, Settings, Snowflake, Sun, Wind, X } from "lucide-react";
-import { useEcmwfForecast, useEnsembleForecast } from "../helpers/useEcmwfForecast";
+import { useEcmwfForecast, useEnsembleForecast, useSupplementalDiagnostics } from "../helpers/useEcmwfForecast";
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
 import ForecastAccuracy from "../components/ForecastAccuracy";
@@ -197,6 +197,10 @@ export default function HomePage() {
   const activeForecastModel = forecastModels.find(model => model.id === forecastModel)!;
   const forecastQuery = useEcmwfForecast(place.coords[1], place.coords[0], forecastModel);
   const forecast = forecastQuery.data;
+  const supplementalDiagnosticsQuery = useSupplementalDiagnostics(
+    place.coords[1], place.coords[0], forecastModel !== "ncep_gfs_global",
+  );
+  const supplementalDiagnostics = supplementalDiagnosticsQuery.data;
   const ensembleQuery = useEnsembleForecast(place.coords[1], place.coords[0], ensembleEnabled);
   useEffect(() => {
     const panel = ensemblePanelRef.current;
@@ -290,11 +294,43 @@ export default function HomePage() {
   const selectedHumidity = forecast?.hourly.relative_humidity_2m[selectedForecastIndex];
   const selectedDewPoint = forecast?.hourly.dew_point_2m[selectedForecastIndex];
   const selectedGust = forecast?.hourly.wind_gusts_10m[selectedForecastIndex];
-  const selectedCape = forecast?.hourly.cape[selectedForecastIndex];
-  const selectedCin = forecast?.hourly.convective_inhibition[selectedForecastIndex];
-  const selectedLiftedIndex = forecast?.hourly.lifted_index[selectedForecastIndex];
-  const selectedFreezingLevel = forecast?.hourly.freezing_level_height[selectedForecastIndex];
-  const selectedVisibility = forecast?.hourly.visibility[selectedForecastIndex];
+  type DiagnosticKey = "cape" | "convective_inhibition" | "lifted_index" | "freezing_level_height" | "visibility";
+  const diagnosticTime = forecast?.hourly.time[selectedForecastIndex];
+  const supplementalIndex = useMemo(() => {
+    if (!diagnosticTime || !supplementalDiagnostics?.time.length) return -1;
+    const exact = supplementalDiagnostics.time.indexOf(diagnosticTime);
+    if (exact >= 0) return exact;
+    const target = Date.parse(diagnosticTime);
+    let nearest = -1;
+    let nearestGap = Number.POSITIVE_INFINITY;
+    supplementalDiagnostics.time.forEach((time, index) => {
+      const gap = Math.abs(Date.parse(time) - target);
+      if (gap < nearestGap) { nearestGap = gap; nearest = index; }
+    });
+    return nearestGap <= 90 * 60 * 1000 ? nearest : -1;
+  }, [diagnosticTime, supplementalDiagnostics?.time]);
+  const getDiagnostic = (key: DiagnosticKey) => {
+    const nativeValue = forecast?.hourly[key]?.[selectedForecastIndex];
+    if (typeof nativeValue === "number" && Number.isFinite(nativeValue)) {
+      return { value: nativeValue, source: activeForecastModel.label, pending: false };
+    }
+    const fallbackValue = supplementalIndex >= 0 ? supplementalDiagnostics?.[key][supplementalIndex] : null;
+    if (typeof fallbackValue === "number" && Number.isFinite(fallbackValue)) {
+      return { value: fallbackValue, source: "GFS fallback", pending: false };
+    }
+    return {
+      value: null,
+      source: supplementalDiagnosticsQuery.isError ? "GFS fallback unavailable" : "GFS fallback",
+      pending: supplementalDiagnosticsQuery.isLoading,
+    };
+  };
+  const selectedCape = getDiagnostic("cape");
+  const selectedCin = getDiagnostic("convective_inhibition");
+  const selectedLiftedIndex = getDiagnostic("lifted_index");
+  const selectedFreezingLevel = getDiagnostic("freezing_level_height");
+  const selectedVisibility = getDiagnostic("visibility");
+  const diagnosticText = (reading: ReturnType<typeof getDiagnostic>, format: (value: number) => string) =>
+    reading.value == null ? (reading.pending ? "Loading…" : "No data") : format(reading.value);
   const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedPrecipitation : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   // Show a small ±1° forecast band instead of implying false precision.
   // Example: 19°C becomes 18–20°C, and 9°C becomes 8–10°C.
@@ -571,13 +607,13 @@ export default function HomePage() {
               <div><span>{t("Sea-level pressure")}</span><strong>{selectedPressure == null ? "—" : `${Math.round(selectedPressure)} hPa`}</strong></div>
               <div><span>{t("Relative humidity")}</span><strong>{selectedHumidity == null ? "—" : `${Math.round(selectedHumidity)}%`}</strong></div>
               <div><span>{t("Dew point")}</span><strong>{selectedDewPoint == null ? "—" : `${selectedDewPoint.toFixed(1)} °C`}</strong></div>
-              <div><span>CAPE</span><strong>{selectedCape == null ? "—" : `${Math.round(selectedCape)} J/kg`}</strong></div>
-              <div><span>CIN</span><strong>{selectedCin == null ? "—" : `${Math.round(selectedCin)} J/kg`}</strong></div>
-              <div><span>{t("Lifted index")}</span><strong>{selectedLiftedIndex == null ? "—" : `${selectedLiftedIndex.toFixed(1)} °C`}</strong></div>
-              <div><span>{t("Freezing level")}</span><strong>{selectedFreezingLevel == null ? "—" : `${Math.round(selectedFreezingLevel)} m`}</strong></div>
-              <div><span>{t("Visibility")}</span><strong>{selectedVisibility == null ? "—" : `${(selectedVisibility / 1000).toFixed(1)} km`}</strong></div>
+              <div><span>CAPE</span><strong>{diagnosticText(selectedCape, value => `${Math.round(value)} J/kg`)}</strong><small>{selectedCape.source}</small></div>
+              <div><span>CIN</span><strong>{diagnosticText(selectedCin, value => `${Math.round(value)} J/kg`)}</strong><small>{selectedCin.source}</small></div>
+              <div><span>{t("Lifted index")}</span><strong>{diagnosticText(selectedLiftedIndex, value => `${value.toFixed(1)} K`)}</strong><small>{selectedLiftedIndex.source}</small></div>
+              <div><span>{t("Freezing level")}</span><strong>{diagnosticText(selectedFreezingLevel, value => `${Math.round(value)} m`)}</strong><small>{selectedFreezingLevel.source}</small></div>
+              <div><span>{t("Visibility")}</span><strong>{diagnosticText(selectedVisibility, value => `${(value / 1000).toFixed(1)} km`)}</strong><small>{selectedVisibility.source}</small></div>
             </div>
-            <p>Point forecast diagnostics for the selected location and forecast hour. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
+            <p>Point forecast diagnostics for the selected location and forecast hour. Each field shows its source; GFS fallback values come from a separate model and may differ from the selected primary forecast. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
           </section>
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>{t("Ensemble outlook")}</strong><span>{t("PROBABILISTIC GUIDANCE")}</span></div>
