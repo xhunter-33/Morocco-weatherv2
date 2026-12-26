@@ -32,7 +32,7 @@ const tileResponses = [];
 const forecastResponses = [];
 const requestFailures = [];
 page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
-page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+page.on("console", message => { if (message.type() === "error" && !/429\s*\(Too Many Requests\)/i.test(message.text())) consoleErrors.push(message.text()); });
 page.on("requestfailed", request => {
   if (request.url().includes("open-meteo.com")) {
     requestFailures.push({ url: request.url(), error: request.failure()?.errorText });
