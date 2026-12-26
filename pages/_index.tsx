@@ -438,25 +438,39 @@ export default function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
-        return response.json();
-      })
-      .then(data => {
-        if (Array.isArray(data.valid_times) && data.valid_times.length) {
-          setWeatherValidTimes(data.valid_times);
+    let cancelled = false;
+    const loadWeatherGridMetadata = async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const requestSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]);
+          const response = await fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: requestSignal });
+          if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
+          const data = await response.json();
+          const validTimes = Array.isArray(data.valid_times)
+            ? data.valid_times.filter((value: unknown): value is string => typeof value === "string")
+            : [];
+          if (!validTimes.length) throw new Error("Weather grid metadata did not include valid times");
+          if (cancelled) return;
+          setWeatherValidTimes(validTimes);
           setWeatherGridVariables(Array.isArray(data.variables) ? data.variables.filter((value: unknown): value is string => typeof value === "string") : []);
           setWeatherMapStatus("ECMWF grid ready");
-        } else setWeatherMapStatus("ECMWF grid times unavailable");
-      })
-      .catch(error => {
-        if (error.name !== "AbortError") {
-          console.warn("Morocco WX weather-grid metadata unavailable:", error);
-          setWeatherMapStatus("Weather grid temporarily unavailable");
+          return;
+        } catch (error) {
+          if (controller.signal.aborted || cancelled) return;
+          if (attempt === 2) {
+            console.warn("Morocco WX weather-grid metadata unavailable after retries:", error);
+            setWeatherMapStatus("Weather grid temporarily unavailable");
+            return;
+          }
+          await new Promise(resolve => window.setTimeout(resolve, 500 * (attempt + 1)));
         }
-      });
-    return () => controller.abort();
+      }
+    };
+    void loadWeatherGridMetadata();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
