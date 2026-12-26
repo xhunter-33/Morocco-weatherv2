@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Morocco Weather",
+  "short_name": "Morocco WX",
+  "description": "Weather forecasts focused on cities and regions across Morocco.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08111b",
+  "theme_color": "#09141e",
+  "icons": [
+    {
+      "src": "./icons/morocco-weather.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
