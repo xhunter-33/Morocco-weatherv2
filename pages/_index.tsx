@@ -14,6 +14,7 @@ import { useEcmwfForecast, useEnsembleForecast, useSupplementalDiagnostics } fro
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
 import ForecastAccuracy from "../components/ForecastAccuracy";
+import ModelComparison from "../components/ModelComparison";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
@@ -655,8 +656,15 @@ export default function HomePage() {
             <p className={styles.ensembleFootnote}>Percentages are raw ensemble-member frequencies for the selected time, not locally calibrated probabilities. P10–P90 shows the central 80% temperature range. Source: Open-Meteo ensemble data.</p>
           </section>
           <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
+          <ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
+          <section className={styles.weatherWatch} aria-label="Morocco official observation network">
+            <div className={styles.watchHeading}><strong>Morocco observation network</strong><span>DGM · PUBLISHED NETWORK OVERVIEW</span></div>
+            <div className={styles.dgmSummary}><strong>National observation infrastructure</strong><p>The DGM describes 48 staffed synoptic stations, 156 automatic stations, 7 weather radars and 8 lightning-detection sensors. These are network totals, not live readings in this app.</p></div>
+            <a className={styles.dgmLink} href="https://www.marocmeteo.ma/fr/observation" target="_blank" rel="noopener noreferrer">Open official DGM observation information ↗</a>
+            <small>Morocco WX does not currently have an authorized live station-data feed. Model forecasts and official station observations remain separate.</small>
+          </section>
           <section className={styles.weatherWatch} aria-label="Official DGM weather warnings">
             <div className={styles.watchHeading}><strong>{t("Official Morocco weather alerts")}</strong><span>DGM · OFFICIAL SOURCE</span></div>
             <div className={styles.dgmStatus}><strong>Live source · open official bulletin</strong><span>Not mirrored or cached by Morocco WX</span></div>
