@@ -18,11 +18,15 @@ function numericSeries(value: unknown, length: number): (number|null)[] {
 
 async function fetchModel(latitude: number, longitude: number, model: typeof models[number], signal: AbortSignal): Promise<ModelRow> {
   const params = new URLSearchParams({
-    latitude: String(latitude), longitude: String(longitude), models: model.id,
+    latitude: String(latitude), longitude: String(longitude),
     hourly: "temperature_2m,precipitation,snowfall,wind_speed_10m",
     forecast_days: "7", timezone: "auto", wind_speed_unit: "kmh", cell_selection: "land",
   });
-  const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), {
+  const endpoint = model.id === "ecmwf_ifs_hres"
+    ? "https://api.open-meteo.com/v1/ecmwf"
+    : "https://api.open-meteo.com/v1/forecast";
+  if (model.id !== "ecmwf_ifs_hres") params.set("models", model.id);
+  const response = await fetch(endpoint + "?" + params.toString(), {
     headers: { Accept: "application/json" }, signal,
   });
   if (!response.ok) throw new Error(model.label + " returned HTTP " + response.status);
