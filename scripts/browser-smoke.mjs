@@ -15,10 +15,12 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 const pageErrors = [];
+const consoleErrors = [];
 const tileResponses = [];
 const forecastResponses = [];
 const requestFailures = [];
-page.on("pageerror", error => pageErrors.push(error.message));
+page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
+page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
 page.on("requestfailed", request => {
   if (request.url().includes("open-meteo.com")) {
     requestFailures.push({ url: request.url(), error: request.failure()?.errorText });
@@ -93,7 +95,7 @@ try {
   }
   console.log(`PASS Esri basemap tiles loaded (${successfulTiles.length} successful responses)`);
 
-  if (pageErrors.length) throw new Error(`Browser runtime errors: ${pageErrors.join(" | ")}`);
+  if (pageErrors.length || consoleErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Console errors: ${JSON.stringify(consoleErrors)}`);
   console.log("PASS no uncaught browser runtime errors");
 } finally {
   await browser.close();
