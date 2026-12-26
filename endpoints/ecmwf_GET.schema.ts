@@ -1,5 +1,4 @@
 import { z } from "zod";
-import superjson from "superjson";
 
 export const schema = z.object({
   latitude: z.number().min(23).max(36),
@@ -36,10 +35,27 @@ export type OutputType = {
 export const getEcmwfForecast = async (input: InputType, init?: RequestInit): Promise<OutputType> => {
   const valid = schema.parse(input);
   const params = new URLSearchParams({ latitude: String(valid.latitude), longitude: String(valid.longitude) });
-  const response = await fetch(`/_api/ecmwf?${params.toString()}`, { method: "GET", ...init });
+  const query = new URLSearchParams({
+    latitude: String(valid.latitude),
+    longitude: String(valid.longitude),
+    hourly: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m,cloud_cover",
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum",
+    forecast_days: "7",
+    timezone: "auto",
+    wind_speed_unit: "kmh",
+  });
+  const response = await fetch(`https://api.open-meteo.com/v1/ecmwf?${query.toString()}`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(15000),
+    ...init,
+  });
   if (!response.ok) {
-    const error = superjson.parse<{ error: string }>(await response.text());
-    throw new Error(error.error);
+    throw new Error(`ECMWF forecast provider returned ${response.status}. Please retry shortly.`);
   }
-  return superjson.parse<OutputType>(await response.text());
+  const raw = await response.json();
+  if (!raw?.hourly?.time || !raw?.daily?.time) {
+    throw new Error("The forecast provider returned incomplete data.");
+  }
+  return raw as OutputType;
 };
