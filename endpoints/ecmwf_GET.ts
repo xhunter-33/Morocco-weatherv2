@@ -11,8 +11,8 @@ export async function handle(request: Request) {
     const params = new URLSearchParams({
       latitude: String(input.latitude),
       longitude: String(input.longitude),
-      hourly: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m,cloud_cover",
-      daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum",
+      hourly: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m,cloud_cover,uv_index",
+      daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max",
       forecast_days: "7",
       timezone: "auto",
       wind_speed_unit: "kmh",
