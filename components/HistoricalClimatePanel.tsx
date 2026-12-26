@@ -45,9 +45,9 @@ function localDateOffset(days: number) {
 export default function HistoricalClimatePanel({ latitude, longitude, locationName }: {
   latitude: number; longitude: number; locationName: string;
 }) {
-  const [start, setStart] = useState(localDateOffset(-30));
-  const [end, setEnd] = useState(localDateOffset(-1));
-  const [submitted, setSubmitted] = useState({ start: localDateOffset(-30), end: localDateOffset(-1) });
+  const [start, setStart] = useState(localDateOffset(-35));
+  const [end, setEnd] = useState(localDateOffset(-5));
+  const [submitted, setSubmitted] = useState({ start: localDateOffset(-35), end: localDateOffset(-5) });
   const [data, setData] = useState<ArchiveResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
