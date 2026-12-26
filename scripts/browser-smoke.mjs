@@ -233,10 +233,10 @@ try {
   await languageSelects.nth(0).click();
   await page.getByRole("option", { name: "Français" }).click();
   await languageSettings.getByRole("button", { name: "Close" }).click();
-  await page.locator('[class*="weatherLayerTrigger"]').click();
+  await page.locator('button[class*="weatherLayerTrigger"]').click();
   await page.getByRole("button", { name: /Pluie.*mm\/h/ }).waitFor({ timeout: 10000 });
   console.log("PASS French interface translates the core weather-layer controls");
-  await page.locator('[class*="weatherLayerTrigger"]').click();
+  await page.locator('button[class*="weatherLayerTrigger"]').click();
   await page.getByRole("button", { name: "Settings" }).click();
   const restoreSettings = page.getByRole("dialog", { name: "Weather settings" });
   await restoreSettings.getByRole("combobox").nth(0).click();
