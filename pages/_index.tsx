@@ -97,7 +97,7 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
 function weatherIcon(code: number | null) {
   if (code == null) return <Cloud size={15}/>;
-  if (code === 0) return {weatherIcon(forecast?.hourly.weather_code[index] ?? null)};
+  if (code === 0) return <Sun size={15}/>;
   if (code <= 2) return <CloudSun size={15}/>;
   if (code === 3) return <Cloud size={15}/>;
   if (code === 45 || code === 48) return <CloudFog size={15}/>;
@@ -355,6 +355,10 @@ export default function HomePage() {
       const gap = Math.abs(Date.parse(time) - targetTime);
       if (gap < smallestGap) { smallestGap = gap; validIndex = index; }
     });
+    if (!Number.isFinite(smallestGap) || smallestGap > 3 * 60 * 60 * 1000) {
+      setWeatherMapStatus("No matching ECMWF grid time for this forecast hour");
+      return;
+    }
     const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=precipitation&interpolation=linear";
     const sourceId = "morocco-wx-precipitation";
     const layerId = "morocco-wx-precipitation-layer";
@@ -453,7 +457,7 @@ export default function HomePage() {
           <section className={styles.forecastExplorer} aria-label="Forecast explorer">
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>FORECAST EXPLORER</span><h2>Hourly outlook</h2></div><span className={styles.demoPill}>{forecast ? activeForecastModel.label : "WAITING"}</span></div>
           <div className={styles.forecastDate}>{forecast ? `${selectedDay ? new Date(`${selectedDay}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase() + " · " : ""}LOCAL TIME · ${forecast.timezone}` : "WAITING FOR MODEL DATA"}</div>
-          <div className={styles.hourStrip}>{(selectedDay ? visibleHourIndices.map((index, position) => ({ index, position })).filter(({ index }) => ["00", "06", "12", "18"].includes(forecast?.hourly.time[index]?.slice(11, 13) ?? "")) : [0, 6, 12, 18, 24, 30, 36, 42].filter(i => i < forecastHours).map(position => ({ index: hourIndices[position], position }))).map(({ index, position }) => <button key={`${forecast?.hourly.time[index] ?? position}`} onClick={() => setHour(position)} className={`${styles.hourCell} ${hour === position ? styles.hourSelected : ""}`}><span>{selectedDay ? forecast?.hourly.time[index]?.slice(11, 16) : hourLabels[position]}</span><Sun size={15}/><strong>{forecast?.hourly.temperature_2m[index] == null ? "—" : tempValue(forecast.hourly.temperature_2m[index]!)}</strong></button>)}</div>
+          <div className={styles.hourStrip}>{(selectedDay ? visibleHourIndices.map((index, position) => ({ index, position })).filter(({ index }) => ["00", "06", "12", "18"].includes(forecast?.hourly.time[index]?.slice(11, 13) ?? "")) : [0, 6, 12, 18, 24, 30, 36, 42].filter(i => i < forecastHours).map(position => ({ index: hourIndices[position], position }))).map(({ index, position }) => <button key={`${forecast?.hourly.time[index] ?? position}`} onClick={() => setHour(position)} className={`${styles.hourCell} ${hour === position ? styles.hourSelected : ""}`}><span>{selectedDay ? forecast?.hourly.time[index]?.slice(11, 16) : hourLabels[position]}</span>{weatherIcon(forecast?.hourly.weather_code[index] ?? null)}<strong>{forecast?.hourly.temperature_2m[index] == null ? "—" : tempValue(forecast.hourly.temperature_2m[index]!)}</strong></button>)}</div>
           <div className={styles.timelineLabel}><span>{selectedDay ? "EXPLORE THIS DAY · 24 HOURS" : `MOVE THROUGH THE NEXT ${forecastHours} HOURS`}</span><strong>{forecast && visibleHourIndices[hour] != null ? new Date(forecast.hourly.time[visibleHourIndices[hour]]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--"}</strong></div>
           <Slider min={0} max={Math.max(0, visibleHourIndices.length - 1)} step={1} value={[Math.min(hour, Math.max(0, visibleHourIndices.length - 1))]} onValueChange={v => setHour(v[0] ?? 0)} aria-label="Forecast hour" className={styles.timeSlider}/>
           <div className={styles.timeReadings}><span><CloudRain size={14}/> Rain <strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></span><span><CloudSnow size={14}/> Snow <strong>{selectedSnow == null ? "—" : `${selectedSnow.toFixed(1)} cm`}</strong></span><span><Wind size={14}/> Wind <strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></span></div>
