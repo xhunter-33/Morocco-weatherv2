@@ -202,6 +202,12 @@ export default function HomePage() {
   const firstIndex = Math.max(0, rawFirstIndex);
   const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
   const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
+  const precipitationChartRows = useMemo(() => visibleHourIndices.slice(0, 24).map(index => ({
+    index,
+    amount: forecast?.hourly.precipitation[index] ?? 0,
+    time: forecast?.hourly.time[index] ?? "",
+  })), [visibleHourIndices, forecast?.hourly.precipitation, forecast?.hourly.time]);
+  const precipitationChartMax = Math.max(0.1, ...precipitationChartRows.map(row => row.amount));
   const hourLabels = useMemo(() => visibleHourIndices.map(i => {
     if (!forecast) return "--:--";
     const [hours, minutes] = forecast.hourly.time[i].slice(11, 16).split(":").map(Number);
@@ -247,6 +253,18 @@ export default function HomePage() {
       };
     }).filter((row): row is NonNullable<typeof row> => row !== null && row.members > 0);
   }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
+  const ensembleSpreadSummary = useMemo(() => {
+    const precipitationValues = ensembleRows.map(row => row.precipitationChance).filter((value): value is number => value != null);
+    const lows = ensembleRows.map(row => row.temperatureLow).filter((value): value is number => value != null);
+    const highs = ensembleRows.map(row => row.temperatureHigh).filter((value): value is number => value != null);
+    return {
+      precipitationMin: precipitationValues.length ? Math.min(...precipitationValues) : null,
+      precipitationMax: precipitationValues.length ? Math.max(...precipitationValues) : null,
+      temperatureMin: lows.length ? Math.min(...lows) : null,
+      temperatureMax: highs.length ? Math.max(...highs) : null,
+      systems: ensembleRows.length,
+    };
+  }, [ensembleRows]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
   const selectedPrecipitation = forecast?.hourly.precipitation[selectedForecastIndex];
@@ -518,6 +536,15 @@ export default function HomePage() {
           <div className={styles.timelineLabel}><span>{selectedDay ? "EXPLORE THIS DAY · 24 HOURS" : `MOVE THROUGH THE NEXT ${forecastHours} HOURS`}</span><strong>{forecast && visibleHourIndices[hour] != null ? forecastLocalDate(forecast.hourly.time[visibleHourIndices[hour]]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--"}</strong></div>
           <Slider min={0} max={Math.max(0, visibleHourIndices.length - 1)} step={1} value={[Math.min(hour, Math.max(0, visibleHourIndices.length - 1))]} onValueChange={v => setHour(v[0] ?? 0)} aria-label="Forecast hour" className={styles.timeSlider}/>
           <div className={styles.timeReadings}><span><CloudRain size={14}/> Rain <strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></span><span><CloudSnow size={14}/> Snow <strong>{selectedSnow == null ? "—" : `${selectedSnow.toFixed(1)} cm`}</strong></span><span><Wind size={14}/> Wind <strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></span></div>
+          <section className={styles.precipChartPanel} aria-label="Hourly precipitation analysis">
+            <div className={styles.precipChartHeading}><strong>Hourly precipitation</strong><span>FIRST 24 HOURS · MM</span></div>
+            {precipitationChartRows.length ? <div className={styles.precipBars} role="img" aria-label={"Hourly precipitation totals. Maximum in this view: " + rainValue(precipitationChartMax)}>
+              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.time} title={row.time.slice(11, 16) + " · " + rainValue(row.amount)}>
+                <div className={styles.precipBarTrack}><span style={{ height: Math.max(row.amount > 0 ? 4 : 0, row.amount / precipitationChartMax * 100) + "%" }}/></div>
+                <small>{row.time.slice(11, 13)}</small>
+              </div>)}
+            </div> : <p className={styles.precipChartEmpty}>Hourly precipitation data is loading.</p>}
+          </section>
           <div className={styles.panelDivider}/>
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>Next 5 days</h2></div><span className={styles.smallMuted}>{forecast ? activeForecastModel.label : "NO DATA"}</span></div>
           <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{forecastLocalDate(day.date).toLocaleDateString([], { timeZone: "UTC", weekday: "short" })}</strong><span className={styles.dayIcon}>{weatherIcon(day.weatherCode ?? null, 17)}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm precipitation` : "Low precipitation"}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
@@ -540,6 +567,12 @@ export default function HomePage() {
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>Ensemble outlook</strong><span>PROBABILISTIC GUIDANCE</span></div>
             <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${forecastLocalDate(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
+            {ensembleSpreadSummary.systems > 0 && <div className={styles.ensembleSpread}>
+              <strong>Guidance spread · {ensembleSpreadSummary.systems} ensemble systems</strong>
+              <span>Precipitation frequency range: {ensembleSpreadSummary.precipitationMin ?? "—"}–{ensembleSpreadSummary.precipitationMax ?? "—"}%</span>
+              <span>Combined P10–P90 temperature envelope: {ensembleSpreadSummary.temperatureMin == null || ensembleSpreadSummary.temperatureMax == null ? "—" : Math.round(ensembleSpreadSummary.temperatureMin) + "–" + Math.round(ensembleSpreadSummary.temperatureMax) + "°C"}</span>
+              <small>This is a range across model ensembles, not a calibrated confidence score or a single probability.</small>
+            </div>}
             {!ensembleEnabled && <p className={styles.ensembleMessage}>Ensemble feeds load when this section comes into view, keeping initial map and forecast loading lighter.</p>}
             {ensembleEnabled && ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
             {ensembleQuery.data && ensembleQuery.data.length < 7 && <p className={styles.ensembleMessage}>Partial ensemble coverage: {ensembleQuery.data.length} of 7 model feeds responded. Missing feeds are excluded from these results.</p>}
