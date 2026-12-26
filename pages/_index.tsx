@@ -161,6 +161,7 @@ export default function HomePage() {
   const [weatherValidTimes, setWeatherValidTimes] = useState<string[]>([]);
   const [weatherGridVariables, setWeatherGridVariables] = useState<string[]>([]);
   const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
+  const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [locationStatus, setLocationStatus] = useState("Finding your location…");
@@ -419,6 +420,23 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch("https://communes.pages.dev/data/v1/geometry/regions.geojson", {
+      headers: { Accept: "application/geo+json, application/json" },
+      signal: controller.signal,
+    }).then(response => {
+      if (!response.ok) throw new Error("Administrative boundary source returned " + response.status);
+      return response.json();
+    }).then(data => {
+      if (data?.type === "FeatureCollection" && Array.isArray(data.features)) setRegionBoundaryData(data);
+      else throw new Error("Administrative boundary source returned invalid GeoJSON");
+    }).catch(error => {
+      if (error.name !== "AbortError") console.warn("Morocco WX region boundaries unavailable:", error);
+    });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (!mapNode.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: mapNode.current,
@@ -464,6 +482,26 @@ export default function HomePage() {
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapStyleLoaded || !regionBoundaryData) return;
+    try {
+      if (!map.getSource("morocco-wx-region-boundaries")) {
+        map.addSource("morocco-wx-region-boundaries", { type: "geojson", data: regionBoundaryData as GeoJSON.FeatureCollection });
+      }
+      if (!map.getLayer("morocco-wx-region-boundaries-line")) {
+        map.addLayer({
+          id: "morocco-wx-region-boundaries-line",
+          type: "line",
+          source: "morocco-wx-region-boundaries",
+          paint: { "line-color": "#d4e4e9", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.45, 8, 1.1, 11, 1.6], "line-opacity": 0.58 },
+        });
+      }
+    } catch (error) {
+      console.warn("Morocco WX administrative boundary layer error:", error);
+    }
+  }, [mapStyleLoaded, regionBoundaryData, baseMapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
