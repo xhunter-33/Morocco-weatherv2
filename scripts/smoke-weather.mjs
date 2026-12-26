@@ -15,7 +15,7 @@ const models = [
 ];
 
 const dailyFields = [
-  "temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum",
+  "temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum", "sunrise", "sunset", "uv_index_max",
 ];
 
 function assert(condition, message) {
@@ -187,3 +187,53 @@ for (const model of ensembleModels) {
 }
 if (process.exitCode) console.error("One or more live deterministic or ensemble API checks failed.");
 else console.log("All deterministic and seven global ensemble API smoke tests passed.");
+
+
+async function testAdministrativeBoundaries() {
+  const response = await fetch("https://communes.pages.dev/data/v1/geometry/regions.geojson", {
+    headers: { accept: "application/geo+json, application/json" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("Morocco region boundaries: HTTP " + response.status);
+  const data = await response.json();
+  assert(data?.type === "FeatureCollection", "Morocco region boundaries: GeoJSON FeatureCollection missing");
+  assert(Array.isArray(data.features) && data.features.length >= 10, "Morocco region boundaries: expected regional features missing");
+  for (const feature of data.features) {
+    assert(feature?.geometry && ["Polygon", "MultiPolygon"].includes(feature.geometry.type), "Morocco region boundaries: invalid polygon geometry");
+  }
+  console.log("PASS Morocco administrative boundaries: " + data.features.length + " regional polygons");
+}
+
+try {
+  await testAdministrativeBoundaries();
+} catch (error) {
+  console.error("FAIL Morocco administrative boundaries: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = 1;
+}
+
+
+async function testAirQuality() {
+  const params = new URLSearchParams({
+    latitude: String(location.latitude), longitude: String(location.longitude),
+    current: "us_aqi,pm10,pm2_5,dust,uv_index",
+    timezone: "auto", domains: "cams_global", cell_selection: "land",
+  });
+  const response = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + params.toString(), {
+    headers: { accept: "application/json" }, signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("CAMS air quality: HTTP " + response.status);
+  const data = await response.json();
+  assert(typeof data.current?.time === "string", "CAMS air quality: current timestamp missing");
+  for (const field of ["us_aqi", "pm10", "pm2_5", "dust", "uv_index"]) {
+    assert(data.current[field] == null || (typeof data.current[field] === "number" && Number.isFinite(data.current[field])), "CAMS air quality: invalid " + field);
+  }
+  assert(["us_aqi", "pm10", "pm2_5", "dust", "uv_index"].some(field => typeof data.current[field] === "number"), "CAMS air quality: no numeric current fields returned");
+  console.log("PASS CAMS air quality: current AQI, particulate matter and dust response validated");
+}
+
+try {
+  await testAirQuality();
+} catch (error) {
+  console.error("FAIL CAMS air quality: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = 1;
+}

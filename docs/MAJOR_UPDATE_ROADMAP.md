@@ -26,6 +26,24 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - DGM alerts are linked directly to the official live vigilance page. The official page requires its own JavaScript service, and no stable public data endpoint has been verified for automatic in-app import; the app therefore does not fabricate or reuse stale alerts.
 - Service worker caches only the app shell and same-origin static assets; live forecast APIs and third-party map tiles are not cached as if current.
 
+## Latest implementation status (feature branch)
+
+### Implemented in this update
+- All five map layer selections are wired to ECMWF IFS OM-file raster overlays. A variable is rendered only when the current metadata advertises it and a valid time matches the selected forecast hour; otherwise the layer is hidden and the UI reports why.
+- Added four-model deterministic comparison for ECMWF IFS HRES, NOAA GFS, DWD ICON and UKMO Global. Partial upstream failures remain visible as missing rows rather than being treated as zero.
+- Added CAMS Global current-condition guidance for US AQI, PM2.5, PM10 and Saharan dust, explicitly labelled as model estimates.
+- Added hourly UV index, daily maximum UV, sunrise and sunset to the selected model forecast.
+- Added Moroccan regional outline GeoJSON using HCP-coded administrative reference data with ODbL geometry attribution.
+- Added a DGM observation-network overview using the DGM's published counts. It is clearly not presented as live station data.
+- Updated browser CI to build and test the pull-request preview rather than accidentally testing only the already-published website; corrected the Fahrenheit settings selector in the smoke test.
+
+### Still gated by source access or further validation
+- **Official DGM alerts:** the app still links to the live official vigilance page. No authorized, stable, documented machine-readable alert feed has been verified, so no automatic alert mirroring is claimed.
+- **Station observations:** DGM confirms a national network, but live station values require authorized data access through the DGM network. CAMS and forecast models are not substitutes for observations.
+- **Administrative precision:** regional outlines are displayed, but map taps and geolocation still use the approximate coverage polygon. Replacing that guard requires robust polygon containment, edge-case testing, and an explicit treatment of coverage/border scope.
+- **Model initialization time:** show only forecast valid times until a dependable initialization timestamp is exposed by the selected provider.
+- **OM map protocol:** the upstream package describes itself as under construction. Metadata validation and fail-closed behavior are used, but browser verification is required before release.
+
 ## Remaining workstreams
 
 ### 1. Official warning integration
@@ -34,17 +52,17 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Never present an expired bulletin as current.
 
 ### 2. Full weather-map coverage
-- Add independently verified gridded overlays for temperature, wind, snowfall and cloud cover if reliable feeds and licensing permit.
+- Map overlays are now implemented conditionally for temperature, precipitation, wind, snowfall and cloud cover, gated by the current ECMWF IFS run's published variable list and time coverage.
 - Keep each overlay's valid time, units, source and opacity synchronized with the selected timeline.
 - Do not imply that point forecasts are map-wide raster analyses.
 
 ### 3. Geographic precision
-- Replace the coarse coverage outline with a vetted GeoJSON boundary appropriate to the app's declared geographic scope.
+- Regional outlines are now shown from the HCP-coded Morocco administrative dataset; replace the coarse point-in-country guard with tested polygon containment and document geographic scope.
 - Document the chosen boundary source and treatment of disputed or special administrative areas.
 - Validate city presets and map-tap coverage against that geometry.
 
 ### 4. Forecast provenance
-- Add model initialization/run timestamps only when the provider exposes them reliably. The current point-forecast response exposes forecast-valid times but not a dependable initialization timestamp.
+- A four-model comparison, UV index and daylight times are now included. Add model initialization/run timestamps only when the provider exposes them reliably; current responses expose forecast-valid times but not a dependable initialization timestamp.
 - Keep forecast values separate from observations, radar and official warnings.
 
 ### 5. Engineering verification
@@ -54,8 +72,8 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 
 ## Important limitations
 
-- The DGM panel opens the official source; it does not claim to display a live in-app mirror.
-- Only precipitation currently has a verified weather raster. Other layer selections show point forecast values.
+- The DGM panel opens the official source; it does not claim to display a live in-app mirror or live station readings.
+- Weather overlays are conditional on current ECMWF IFS metadata and valid-time coverage; the OM protocol package remains under construction.
 - Geographic containment is approximate until a vetted boundary dataset is integrated.
 - Accuracy scores are based on ERA5 reanalysis grid comparisons, not independent Moroccan station observations.
 - Ensemble frequencies and spread are not locally calibrated probabilities.

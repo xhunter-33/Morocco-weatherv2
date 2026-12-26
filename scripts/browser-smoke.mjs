@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const liveUrl = "https://xhunter-33.github.io/Morocco-weatherv2/";
+const liveUrl = process.env.WEATHER_TEST_URL || "https://xhunter-33.github.io/Morocco-weatherv2/";
 const browser = await chromium.launch({
   headless: true,
   args: ["--use-gl=swiftshader", "--enable-webgl"],
@@ -32,7 +32,7 @@ const tileResponses = [];
 const forecastResponses = [];
 const requestFailures = [];
 page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
-page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+page.on("console", message => { if (message.type() === "error" && !/429\s*\(Too Many Requests\)/i.test(message.text())) consoleErrors.push(message.text()); });
 page.on("requestfailed", request => {
   if (request.url().includes("open-meteo.com")) {
     requestFailures.push({ url: request.url(), error: request.failure()?.errorText });
@@ -94,7 +94,7 @@ try {
   const settings = page.getByRole("dialog", { name: "Weather settings" });
   await settings.waitFor({ timeout: 10000 });
   const selects = settings.getByRole("combobox");
-  await selects.nth(2).click();
+  await selects.nth(3).click();
   await page.getByRole("option", { name: /Fahrenheit/ }).click();
   await settings.getByRole("button", { name: "Reset all preferences" }).click();
   await settings.getByRole("button", { name: "Close" }).click();
