@@ -95,16 +95,37 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
-function weatherIcon(code: number | null) {
-  if (code == null) return <Cloud size={15}/>;
-  if (code === 0) return <Sun size={15}/>;
-  if (code <= 2) return <CloudSun size={15}/>;
+// Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
+const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
+  [-17.2, 21.0], [-13.0, 21.0], [-11.7, 22.4], [-11.5, 24.8],
+  [-10.5, 27.0], [-9.6, 29.2], [-9.9, 30.5], [-10.6, 31.8],
+  [-10.3, 33.1], [-9.2, 34.3], [-6.2, 36.1], [-5.4, 36.0],
+  [-4.8, 35.2], [-2.0, 35.3], [-1.0, 34.8], [-1.0, 32.0],
+  [-2.4, 30.0], [-3.8, 28.0], [-5.5, 26.0], [-8.0, 24.0],
+  [-10.5, 22.0], [-13.0, 21.0], [-17.2, 21.0],
+];
+function isWithinMoroccoCoverage(longitude: number, latitude: number): boolean {
+  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false;
+  let inside = false;
+  for (let i = 0, j = MOROCCO_COVERAGE_POLYGON.length - 1; i < MOROCCO_COVERAGE_POLYGON.length; j = i++) {
+    const [xi, yi] = MOROCCO_COVERAGE_POLYGON[i];
+    const [xj, yj] = MOROCCO_COVERAGE_POLYGON[j];
+    const crosses = (yi > latitude) !== (yj > latitude) &&
+      longitude < ((xj - xi) * (latitude - yi)) / ((yj - yi) || Number.EPSILON) + xi;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+function weatherIcon(code: number | null, size = 15) {
+  if (code == null) return <Cloud size={size}/>;
+  if (code === 0) return <Sun size={size}/>;
+  if (code <= 2) return <CloudSun size={size}/>;
   if (code === 3) return <Cloud size={15}/>;
-  if (code === 45 || code === 48) return <CloudFog size={15}/>;
-  if ([51, 53, 55, 56, 57].includes(code)) return <CloudDrizzle size={15}/>;
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return <CloudRain size={15}/>;
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return <CloudSnow size={15}/>;
-  if ([95, 96, 99].includes(code)) return <CloudLightning size={15}/>;
+  if (code === 45 || code === 48) return <CloudFog size={size}/>;
+  if ([51, 53, 55, 56, 57].includes(code)) return <CloudDrizzle size={size}/>;
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return <CloudRain size={size}/>;
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return <CloudSnow size={size}/>;
+  if ([95, 96, 99].includes(code)) return <CloudLightning size={size}/>;
   return <Cloud size={15}/>;
 }
 
@@ -125,6 +146,8 @@ function forecastTimeToEpoch(value: string, timezone: string): number {
 export default function HomePage() {
   const mapNode = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const ensemblePanelRef = useRef<HTMLElement | null>(null);
+  const [ensembleEnabled, setEnsembleEnabled] = useState(false);
   const [mapStyleLoaded, setMapStyleLoaded] = useState(false);
   const [weatherValidTimes, setWeatherValidTimes] = useState<string[]>([]);
   const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
@@ -153,7 +176,20 @@ export default function HomePage() {
   const activeForecastModel = forecastModels.find(model => model.id === forecastModel)!;
   const forecastQuery = useEcmwfForecast(place.coords[1], place.coords[0], forecastModel);
   const forecast = forecastQuery.data;
-  const ensembleQuery = useEnsembleForecast(place.coords[1], place.coords[0]);
+  const ensembleQuery = useEnsembleForecast(place.coords[1], place.coords[0], ensembleEnabled);
+  useEffect(() => {
+    const panel = ensemblePanelRef.current;
+    if (!panel || ensembleEnabled) return;
+    if (typeof IntersectionObserver === "undefined") { setEnsembleEnabled(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setEnsembleEnabled(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "300px 0px" });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [ensembleEnabled]);
   const currentLocalHour = forecast ? new Date().toLocaleString("sv-SE", { timeZone: forecast.timezone }).replace(" ", "T").slice(0, 13) : "";
   const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => t.slice(0, 13) >= currentLocalHour) : 0;
   const firstIndex = Math.max(0, rawFirstIndex);
@@ -230,7 +266,11 @@ export default function HomePage() {
   const windValue = (v: number) => windUnit === "mph" ? `${Math.round(v * 0.621371)} mph` : windUnit === "ms" ? `${(v / 3.6).toFixed(1)} m/s` : `${Math.round(v)} km/h`;
   const rainValue = (v: number) => rainUnit === "in" ? `${(v / 25.4).toFixed(2)} in` : `${v.toFixed(1)} mm`;
   const displayValue = selectedValue == null ? (forecastQuery.isLoading ? "…" : "—") : layer === "temperature" ? tempValue(selectedValue) : layer === "precipitation" ? rainValue(selectedValue) : layer === "wind" ? windValue(selectedValue) : layer === "snow" ? `${selectedValue.toFixed(1)} cm` : `${Math.round(selectedValue)}%`;
-  const dailyRows = useMemo(() => forecast?.daily.time.slice(0, 5).map((date, i) => ({ date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i] })) ?? [], [forecast?.daily]);
+  const dailyRows = useMemo(() => forecast?.daily.time.slice(0, 5).map((date, i) => {
+    const dayHours = forecast.hourly.time.map((time, index) => time.slice(0, 10) === date ? index : -1).filter(index => index >= 0);
+    const noonIndex = dayHours.find(index => forecast.hourly.time[index].slice(11, 13) === "12") ?? dayHours[0];
+    return { date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i], weatherCode: noonIndex == null ? null : forecast.hourly.weather_code[noonIndex] };
+  }) ?? [], [forecast?.daily, forecast?.hourly.time, forecast?.hourly.weather_code]);
   const requestLocation = () => {
     setLocationError("");
     if (!navigator.geolocation) {
@@ -243,6 +283,11 @@ export default function HomePage() {
       position => {
         const latitude = position.coords.latitude;
         const longitude = position.coords.longitude;
+        if (!isWithinMoroccoCoverage(longitude, latitude)) {
+          setLocationStatus("Outside supported Morocco coverage");
+          setLocationError("Your device location is outside this app's approximate Morocco coverage area. Choose a supported Moroccan city instead.");
+          return;
+        }
         setPlace({ name: "Your location", region: "GPS-based local forecast", coords: [longitude, latitude], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" });
         setQuery("");
         setSearchOpen(false);
@@ -320,7 +365,12 @@ export default function HomePage() {
     });
     map.on("click", event => {
       const { lng, lat } = event.lngLat;
-      if (lng < -17.5 || lng > 1.5 || lat < 20.5 || lat > 37.8) return;
+      if (!isWithinMoroccoCoverage(lng, lat)) {
+        setLocationError("That point is outside the approximate Morocco coverage area. Tap on land within the supported region.");
+        setLocationStatus("Choose a point inside Morocco");
+        return;
+      }
+      setLocationError("");
       setPlace({ name: "Map point", region: lat.toFixed(3) + "°N, " + Math.abs(lng).toFixed(3) + "°" + (lng < 0 ? "W" : "E"), coords: [lng, lat], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" });
       setHour(0);
       setSelectedDay(null);
@@ -427,7 +477,7 @@ export default function HomePage() {
             </div>}
           </div>
           <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
-          <div className={styles.weatherMapStamp} aria-live="polite">{layer === "precipitation" ? weatherMapStatus : "Select RAIN to show ECMWF precipitation"}</div>
+          <div className={styles.weatherMapStamp} aria-live="polite">{layer === "precipitation" ? weatherMapStatus : activeLayer.label + " · point forecast only on this map"}</div>
           <div className={styles.baseMapSwitcher} role="group" aria-label="Choose map style">
             <button type="button" className={baseMapStyle === "topographic" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "topographic"} onClick={() => setBaseMapStyle("topographic")}>Topo</button>
             <button type="button" className={baseMapStyle === "satellite" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "satellite"} onClick={() => setBaseMapStyle("satellite")}>Satellite</button>
@@ -451,7 +501,7 @@ export default function HomePage() {
               </div>}
               {!cityPickerOpen && locationError && <p className={styles.locationError}>{locationError}</p>}
             </div>
-            <div className={styles.weatherGlyph}>{(selectedSnow ?? 0) > 0 ? <CloudSnow size={29}/> : (selectedRain ?? 0) > 0 ? <CloudRain size={29}/> : <Sun size={29}/>}</div>
+            <div className={styles.weatherGlyph}>{weatherIcon(forecast?.hourly.weather_code[selectedForecastIndex] ?? null, 29)}</div>
           </div>
           <div className={styles.currentReading}><div className={styles.readingMain}><span>{activeLayer.label.toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div><div><Activity size={15}/><span>Gusts</span><strong>{selectedGust == null ? "—" : windValue(selectedGust)}</strong></div></div></div>
           <section className={styles.forecastExplorer} aria-label="Forecast explorer">
@@ -463,7 +513,7 @@ export default function HomePage() {
           <div className={styles.timeReadings}><span><CloudRain size={14}/> Rain <strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></span><span><CloudSnow size={14}/> Snow <strong>{selectedSnow == null ? "—" : `${selectedSnow.toFixed(1)} cm`}</strong></span><span><Wind size={14}/> Wind <strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></span></div>
           <div className={styles.panelDivider}/>
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>Next 5 days</h2></div><span className={styles.smallMuted}>{forecast ? activeForecastModel.label : "NO DATA"}</span></div>
-          <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{new Date(day.date).toLocaleDateString([], { weekday: "short" })}</strong><span className={styles.dayIcon}>{(day.snow ?? 0) > 0 ? <CloudSnow size={17}/> : (day.rain ?? 0) > 0 ? <CloudRain size={17}/> : <Sun size={17}/>}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm precipitation` : "Low precipitation"}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
+          <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{new Date(day.date).toLocaleDateString([], { weekday: "short" })}</strong><span className={styles.dayIcon}>{weatherIcon(day.weatherCode ?? null, 17)}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm precipitation` : "Low precipitation"}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
           <div className={styles.panelFootnote}><span className={styles.infoMark}>i</span><span>{forecast ? "Live point forecasts are from the selected global model via Open-Meteo. The map precipitation overlay uses ECMWF IFS model grid data. It is a forecast, not live radar." : `Waiting for ${activeForecastModel.label} data. No sample values are being presented as a real forecast.`}</span></div>
           </section>
           <section className={styles.atmospherePanel} aria-label="Atmospheric diagnostics">
@@ -480,10 +530,11 @@ export default function HomePage() {
             </div>
             <p>Point forecast diagnostics for the selected location and forecast hour. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
           </section>
-          <section className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
+          <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>Ensemble outlook</strong><span>PROBABILISTIC GUIDANCE</span></div>
             <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${new Date(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
-            {ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
+            {!ensembleEnabled && <p className={styles.ensembleMessage}>Ensemble feeds load when this section comes into view, keeping initial map and forecast loading lighter.</p>}
+            {ensembleEnabled && ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
             {ensembleQuery.data && ensembleQuery.data.length < 7 && <p className={styles.ensembleMessage}>Partial ensemble coverage: {ensembleQuery.data.length} of 7 model feeds responded. Missing feeds are excluded from these results.</p>}
             {ensembleQuery.isError && !ensembleRows.length && <p className={styles.ensembleMessage}>Ensemble feeds are temporarily unavailable. The main forecast remains available.</p>}
             {!ensembleQuery.isLoading && !ensembleRows.length && !ensembleQuery.isError && <p className={styles.ensembleMessage}>No matching ensemble time is available for this hour.</p>}
@@ -510,21 +561,12 @@ export default function HomePage() {
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? "Forecast for your device location" : locationStatus}</span><button type="button" onClick={requestLocation}>Locate me</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Official DGM weather warnings">
-            <div className={styles.watchHeading}><strong>Official Morocco weather alerts</strong><span>DGM · ENGLISH</span></div>
-            <div className={styles.dgmStatus}><strong>Latest general bulletin found · EXPIRED</strong><span>Valid Friday, 25 December · Published 08:05</span></div>
-            <div className={styles.dgmSummary}><strong>Yellow vigilance · 39 provinces</strong><p>The latest indexed DGM general bulletin reports yellow-level vigilance across 39 provinces. This bulletin was valid for Friday 25 December and must not be treated as a current alert for today.</p></div>
-            <div className={styles.dgmPhenomena}>
-              <div><span>Strong winds</span><strong>Yellow · 17 areas</strong></div>
-              <div><span>Cold wave</span><strong>Yellow · 24 areas</strong></div>
-              <div><span>Heavy rain</span><strong>No vigilance</strong></div>
-              <div><span>Thunderstorms</span><strong>No vigilance</strong></div>
-              <div><span>Heat wave</span><strong>No vigilance</strong></div>
-              <div><span>Snowfall</span><strong>No vigilance</strong></div>
-            </div>
-            <details className={styles.dgmProvinces}><summary>View the 39 provinces in the bulletin</summary><p>Al Haouz · Al Hoceima · Aousserd · Assa-Zag · Azilal · Berkane · Boujdour · Boulemane · Chefchaouen · Chtouka-Ait Baha · Driouch · Errachidia · Es-Semara · Fahs-Anjra · Figuig · Guelmim · Guercif · Ifrane · Jerada · Khenifra · Laayoune · MDiq-Fnideq · Midelt · Nador · Ouarzazate · Oued Ed-Dahab · Oujda-Angad · Sefrou · Sidi Ifni · Tan-Tan · Tanger-Assilah · Taourirt · Tarfaya · Taroudant · Taza · Tetouan · Tinghir · Tiznit.</p></details>
-            <div className={styles.dgmLevels}><strong>Alert levels</strong><span><i className={styles.levelGreen}/> Green — No particular risk</span><span><i className={styles.levelYellow}/> Yellow — Locally hazardous conditions possible</span><span><i className={styles.levelOrange}/> Orange — Significant danger; increased monitoring</span><span><i className={styles.levelRed}/> Red — Extreme danger; urgent public information</span></div>
-            <a className={styles.dgmLink} href="https://www.marocmeteo.ma/fr/vigilance/generale" target="_blank" rel="noopener noreferrer">Verify the latest alert on official DGM ↗</a>
-            <small>Source: Morocco’s Direction Générale de la Météorologie. DGM updates vigilance at least at 06:00, 10:00 and 16:00, and whenever conditions change. This is the latest general bulletin we could verify; a newer bulletin was not available in the page's indexed data.</small>
+            <div className={styles.watchHeading}><strong>Official Morocco weather alerts</strong><span>DGM · OFFICIAL SOURCE</span></div>
+            <div className={styles.dgmStatus}><strong>Live source · open official bulletin</strong><span>Not mirrored or cached by Morocco WX</span></div>
+            <div className={styles.dgmSummary}><strong>Current alert status is not independently available inside this app</strong><p>The DGM vigilance page requires its own live JavaScript service. No stable public data endpoint could be verified for safe automatic import, so this panel does not reuse an old bulletin or guess current province alerts.</p></div>
+            <div className={styles.dgmLevels}><strong>Official vigilance levels</strong><span><i className={styles.levelGreen}/> Green — No particular risk</span><span><i className={styles.levelYellow}/> Yellow — Locally hazardous conditions possible</span><span><i className={styles.levelOrange}/> Orange — Significant danger; increased monitoring</span><span><i className={styles.levelRed}/> Red — Extreme danger; urgent public information</span></div>
+            <a className={styles.dgmLink} href="https://www.marocmeteo.ma/fr/vigilance/generale" target="_blank" rel="noopener noreferrer">Open live DGM general vigilance ↗</a>
+            <small>Official source: Direction Générale de la Météorologie. Its guidance says vigilance covers the next 24–48 hours and is prepared at least three times daily (06:00, 10:00 and 16:00), with updates when conditions change.</small>
           </section>
           
         </aside>
