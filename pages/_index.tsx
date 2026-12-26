@@ -125,6 +125,15 @@ export default function HomePage() {
   const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
   const selectedSnow = forecast?.hourly.snowfall[selectedForecastIndex];
   const selectedCloud = forecast?.hourly.cloud_cover[selectedForecastIndex];
+  const selectedPressure = forecast?.hourly.pressure_msl[selectedForecastIndex];
+  const selectedHumidity = forecast?.hourly.relative_humidity_2m[selectedForecastIndex];
+  const selectedDewPoint = forecast?.hourly.dew_point_2m[selectedForecastIndex];
+  const selectedGust = forecast?.hourly.wind_gusts_10m[selectedForecastIndex];
+  const selectedCape = forecast?.hourly.cape[selectedForecastIndex];
+  const selectedCin = forecast?.hourly.convective_inhibition[selectedForecastIndex];
+  const selectedLiftedIndex = forecast?.hourly.lifted_index[selectedForecastIndex];
+  const selectedFreezingLevel = forecast?.hourly.freezing_level_height[selectedForecastIndex];
+  const selectedVisibility = forecast?.hourly.visibility[selectedForecastIndex];
   const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   const tempValue = (v: number) => temperatureUnit === "F" ? `${Math.round(v * 9 / 5 + 32)}°F` : `${Math.round(v)}°C`;
   const windValue = (v: number) => windUnit === "mph" ? `${Math.round(v * 0.621371)} mph` : windUnit === "ms" ? `${(v / 3.6).toFixed(1)} m/s` : `${Math.round(v)} km/h`;
@@ -285,7 +294,21 @@ export default function HomePage() {
             </div>
             <div className={styles.weatherGlyph}>{(selectedSnow ?? 0) > 0 ? <CloudSnow size={29}/> : (selectedRain ?? 0) > 0 ? <CloudRain size={29}/> : <Sun size={29}/>}</div>
           </div>
-          <div className={styles.currentReading}><div className={styles.readingMain}><span>{activeLayer.label.toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div></div></div>
+          <div className={styles.currentReading}><div className={styles.readingMain}><span>{activeLayer.label.toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div><div><Activity size={15}/><span>Gusts</span><strong>{selectedGust == null ? "—" : windValue(selectedGust)}</strong></div></div></div>
+          <section className={styles.atmospherePanel} aria-label="Atmospheric diagnostics">
+            <div className={styles.atmosphereHeading}><strong>Atmospheric analysis</strong><span>MODEL DIAGNOSTICS</span></div>
+            <div className={styles.atmosphereGrid}>
+              <div><span>Sea-level pressure</span><strong>{selectedPressure == null ? "—" : `${Math.round(selectedPressure)} hPa`}</strong></div>
+              <div><span>Relative humidity</span><strong>{selectedHumidity == null ? "—" : `${Math.round(selectedHumidity)}%`}</strong></div>
+              <div><span>Dew point</span><strong>{selectedDewPoint == null ? "—" : `${selectedDewPoint.toFixed(1)} °C`}</strong></div>
+              <div><span>CAPE</span><strong>{selectedCape == null ? "—" : `${Math.round(selectedCape)} J/kg`}</strong></div>
+              <div><span>CIN</span><strong>{selectedCin == null ? "—" : `${Math.round(selectedCin)} J/kg`}</strong></div>
+              <div><span>Lifted index</span><strong>{selectedLiftedIndex == null ? "—" : `${selectedLiftedIndex.toFixed(1)} °C`}</strong></div>
+              <div><span>Freezing level</span><strong>{selectedFreezingLevel == null ? "—" : `${Math.round(selectedFreezingLevel)} m`}</strong></div>
+              <div><span>Visibility</span><strong>{selectedVisibility == null ? "—" : `${(selectedVisibility / 1000).toFixed(1)} km`}</strong></div>
+            </div>
+            <p>Point forecast diagnostics for the selected location and forecast hour. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
+          </section>
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? "Forecast for your device location" : locationStatus}</span><button type="button" onClick={requestLocation}>Locate me</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Official DGM weather warnings">
