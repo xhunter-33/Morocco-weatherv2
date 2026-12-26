@@ -174,7 +174,7 @@ async function testEnsemble(model) {
     latitude: String(location.latitude),
     longitude: String(location.longitude),
     models: model.id,
-    hourly: "temperature_2m,precipitation,snowfall",
+    hourly: "temperature_2m,precipitation,rain,snowfall",
     forecast_days: "3",
     timezone: "auto",
     cell_selection: "land",
@@ -189,7 +189,7 @@ async function testEnsemble(model) {
   assert(Array.isArray(hourly?.time) && hourly.time.length >= 24, `${model.id}: ensemble timeline missing or too short`);
   const n = hourly.time.length;
   const counts = {};
-  for (const variable of ["temperature_2m", "precipitation", "snowfall"]) {
+  for (const variable of ["temperature_2m", "precipitation", "rain", "snowfall"]) {
     const series = Object.entries(hourly).filter(([key, values]) =>
       (key === variable || new RegExp(`^${variable}_member\\d+$`).test(key)) && Array.isArray(values),
     );
