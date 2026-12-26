@@ -362,3 +362,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 .atmosphereGrid small{font:8px var(--font-family-monospace);color:#8299a5;line-height:1.3;overflow-wrap:anywhere}
 .lightTheme .atmosphereGrid small{color:#71858e}
+
+
+/* Map legend + day-grouped forecast timeline */
+.mapCanvas :global(.maplibregl-ctrl-bottom-right),
+.mapCanvas :global(.maplibregl-ctrl-bottom-left){bottom:158px}
+@media(max-width:680px){
+  .mapArea{min-height:570px;height:68vh}
+  .mapCanvas :global(.maplibregl-ctrl-bottom-right),
+  .mapCanvas :global(.maplibregl-ctrl-bottom-left){bottom:168px}
+  .weatherMapStamp{top:12px;right:9px;max-width:43%;font-size:7px}
+  .baseMapSwitcher{top:57px}
+}
