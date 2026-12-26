@@ -16,8 +16,9 @@ export default function AirQualityPanel({ latitude, longitude }: { latitude: num
         current: "us_aqi,pm10,pm2_5,dust,uv_index",
         timezone: "auto", domains: "cams_global", cell_selection: "land",
       });
+      const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
       const response = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + params.toString(), {
-        headers: { Accept: "application/json" }, signal,
+        headers: { Accept: "application/json" }, signal: requestSignal,
       });
       if (!response.ok) throw new Error("Air-quality model returned HTTP " + response.status);
       const data = await response.json() as { current?: Record<string, unknown> };
