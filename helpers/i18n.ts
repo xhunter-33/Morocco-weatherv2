@@ -33,7 +33,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.":"Faites glisser le curseur horaire ou choisissez une heure. Les précipitations, la neige et le vent sont actualisés pour l’heure sélectionnée.",
     "Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.":"Choisissez une couche météo avec le bouton au-dessus de la carte. Les prévisions détaillées du point sélectionné sont actualisées. Seules les couches disposant d’une grille vérifiée sont affichées sur la carte.",
     "The geographic background can switch between topographic, satellite and street maps. Tap anywhere in Morocco to load a point forecast.":"Le fond de carte peut afficher le relief, le satellite ou le plan. Touchez un point au Maroc pour charger ses prévisions.",
-    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Les prévisions sont des estimations de modèles, pas des garanties. La chronologie présente des prévisions et non un radar en direct."
+    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Les prévisions sont des estimations de modèles, pas des garanties. La chronologie présente des prévisions et non un radar en direct.",
   
     "DEVICE LOCATION": "LOCALISATION DE L’APPAREIL",
     "Rain": "Pluie",
@@ -84,7 +84,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.":"حرّك شريط الساعات أو اختر ساعة محددة. ستُحدَّث بيانات الأمطار والثلوج والرياح وفق الوقت المختار.",
     "Switch weather layers":"تبديل طبقات الطقس","Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.":"اختر طبقة الطقس من الزر أعلى الخريطة. تتغير توقعات الموقع التفصيلية حسب العنصر المختار. تُعرض على الخريطة الطبقات التي تتوفر لها بيانات شبكية موثوقة فقط.",
     "The geographic background can switch between topographic, satellite and street maps. Tap anywhere in Morocco to load a point forecast.":"يمكن التبديل بين خريطة التضاريس والأقمار الصناعية والشوارع. اضغط على أي نقطة في المغرب لعرض توقعاتها.",
-    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"التوقعات ناتجة عن نماذج الطقس وليست ضماناً. الجدول يعرض توقعات وليس راداراً مباشراً."
+    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"التوقعات ناتجة عن نماذج الطقس وليست ضماناً. الجدول يعرض توقعات وليس راداراً مباشراً.",
   
     "DEVICE LOCATION": "موقع الجهاز",
     "Rain": "الأمطار",
@@ -139,7 +139,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.":"Mueve el control horario o toca una hora. La lluvia, la nieve y el viento se actualizan para ese momento.",
     "Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.":"Elige una capa meteorológica con el botón situado sobre el mapa. El pronóstico detallado se actualiza. Solo las capas con datos de cuadrícula verificados aparecen en el mapa.",
     "The geographic background can switch between topographic, satellite and street maps. Tap anywhere in Morocco to load a point forecast.":"Puedes cambiar el fondo entre mapa topográfico, satélite y calles. Toca cualquier punto de Marruecos para cargar su pronóstico.",
-    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Los pronósticos son estimaciones de modelos, no garantías. La línea temporal muestra pronósticos, no un radar en directo."
+    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Los pronósticos son estimaciones de modelos, no garantías. La línea temporal muestra pronósticos, no un radar en directo.",
   
     "DEVICE LOCATION": "UBICACIÓN DEL DISPOSITIVO",
     "Rain": "Lluvia",
@@ -190,7 +190,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.":"Bewege den Stundenregler oder wähle eine Stunde. Regen, Schnee und Wind werden für diesen Vorhersagezeitpunkt aktualisiert.",
     "Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.":"Wähle über die Schaltfläche oberhalb der Karte eine Wetterebene. Die Detailvorhersage wird aktualisiert. Nur Ebenen mit verifizierten Rasterdaten werden auf der Karte dargestellt.",
     "The geographic background can switch between topographic, satellite and street maps. Tap anywhere in Morocco to load a point forecast.":"Wechsle zwischen topografischer Karte, Satellit und Straßenkarte. Tippe in Marokko auf einen Punkt, um eine Vorhersage zu laden.",
-    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Vorhersagen sind Modellschätzungen, keine Garantien. Die Zeitleiste zeigt eine Vorhersage und kein Live-Radar."
+    "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Vorhersagen sind Modellschätzungen, keine Garantien. Die Zeitleiste zeigt eine Vorhersage und kein Live-Radar.",
   
     "DEVICE LOCATION": "GERÄTESTANDORT",
     "Rain": "Regen",
