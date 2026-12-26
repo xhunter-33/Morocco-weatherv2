@@ -307,7 +307,7 @@ export default function HomePage() {
       const gap = Math.abs(Date.parse(time) - target);
       if (gap < nearestGap) { nearestGap = gap; nearest = index; }
     });
-    return nearestGap <= 90 * 60 * 1000 ? nearest : -1;
+    return nearestGap <= 2 * 60 * 60 * 1000 ? nearest : -1;
   }, [diagnosticTime, supplementalDiagnostics?.time]);
   const getDiagnostic = (key: DiagnosticKey) => {
     const nativeValue = forecast?.hourly[key]?.[selectedForecastIndex];
