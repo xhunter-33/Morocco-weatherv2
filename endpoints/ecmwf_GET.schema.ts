@@ -60,14 +60,12 @@ const baseHourly = [
 // Only request diagnostics documented for the selected global model. The API
 // can reject unsupported variables rather than returning an empty series.
 const diagnosticVariables: Record<ForecastModel, string[]> = {
-  // Native fields documented for ECMWF IFS HRES. Other diagnostics are
-  // supplied separately by the explicitly labelled GFS fallback query.
   ecmwf_ifs_hres: ["cape", "convective_inhibition", "visibility"],
   ncep_gfs_global: ["cape", "convective_inhibition", "lifted_index", "freezing_level_height", "visibility"],
-  icon_global: [],
-  ukmo_global_deterministic_10km: [],
+  icon_global: ["cape", "freezing_level_height"],
+  ukmo_global_deterministic_10km: ["convective_inhibition"],
   ecmwf_aifs025_single: ["cape"],
-  cma_grapes_global: [],
+  cma_grapes_global: ["cape", "convective_inhibition", "lifted_index", "visibility"],
 };
 
 function requiredSeries(value: unknown, field: string, length: number): (number | null)[] {
