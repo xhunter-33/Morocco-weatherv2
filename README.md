@@ -54,6 +54,12 @@ The five weather-map selections now use ECMWF IFS gridded overlays when the curr
 
 The interface includes English, French, Arabic (right-to-left), Spanish and German. Tamazight is included as an early beta with Tifinagh script support; untranslated interface copy falls back to English while the translation is completed and reviewed. The selected language is saved locally in the browser.
 
+## Morocco-wide city monitor
+
+- A lazily loaded national comparison panel requests current ECMWF IFS HRES conditions for all 40 preset cities and mountain locations in one multi-coordinate request.
+- Includes region and city filters, sortable temperature/rain/precipitation/snowfall/wind columns, and national high/low summaries.
+- Values are model-derived current conditions, not DGM station observations; unavailable fields remain blank.
+
 ## Historical climate archive
 
 - Interactive ERA5 / ERA5-Land daily archive for the selected Moroccan coordinate, with selectable date ranges and daily temperature, precipitation, snowfall, wind and sunshine records.
