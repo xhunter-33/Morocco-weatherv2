@@ -7,7 +7,7 @@ type LayerInfo = {
   id: LayerId;
   label: string;
   unit: string;
-  legend: number[];
+  legend: { value: number; label: string }[];
   scaleMin: number;
   scaleMax: number;
   mapVariable: string;
@@ -97,9 +97,9 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
         <div className={styles.gradient} style={{ background: gradient }} role="img" aria-label={`${layer.label} colour scale from ${layer.scaleMin} to ${layer.scaleMax} ${colorScale.unit}`} />
         <div className={styles.ticks}>
           {layer.legend.map((tick, index) => {
-            const position = ((tick - layer.scaleMin) / (layer.scaleMax - layer.scaleMin)) * 100;
+            const position = ((tick.value - layer.scaleMin) / (layer.scaleMax - layer.scaleMin)) * 100;
             const edge = index === 0 ? "start" : index === layer.legend.length - 1 ? "end" : "middle";
-            return <span key={tick} className={styles.tick} data-edge={edge} style={{ left: `${position}%` }}>{tick}</span>;
+            return <span key={tick.value} className={styles.tick} data-edge={edge} style={{ left: `${position}%` }}>{tick.label}</span>;
           })}
         </div>
       </div>
