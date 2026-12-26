@@ -135,6 +135,16 @@ function weatherIcon(code: number | null, size = 15) {
   return <Cloud size={size}/>;
 }
 
+function isWeatherGridVariableAvailable(variable: string, available: string[]): boolean {
+  if (available.includes(variable)) return true;
+  // The OM-file reader derives these fields from their stored source variables.
+  if (variable === "wind_speed_10m") {
+    return available.includes("wind_u_component_10m") && available.includes("wind_v_component_10m");
+  }
+  if (variable === "snowfall") return available.includes("snowfall_water_equivalent");
+  return false;
+}
+
 function forecastLocalDate(value: string): Date {
   const normalized = value.length === 10 ? value + "T12:00:00Z" : value.length === 16 ? value + ":00Z" : value + "Z";
   return new Date(normalized);
@@ -548,7 +558,7 @@ export default function HomePage() {
     }
 
     const variable = selectedLayer.mapVariable;
-    if (!weatherGridVariables.includes(variable)) {
+    if (!isWeatherGridVariableAvailable(variable, weatherGridVariables)) {
       hideWeatherLayer();
       setWeatherMapStatus("ECMWF grid does not publish " + variable + " for this run");
       return;
