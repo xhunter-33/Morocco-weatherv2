@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { getColorScale } from "@openmeteo/weather-map-layer";
 import styles from "./MapLegendTimeline.module.css";
 
@@ -68,6 +68,7 @@ function dayLabel(date: string) {
 }
 
 export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap, onSelectHour }: Props) {
+  const selectedHourRef = useRef<HTMLButtonElement | null>(null);
   const days = useMemo(() => {
     const grouped = new Map<string, HourPoint[]>();
     for (const hour of hours) {
@@ -81,6 +82,10 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
 
   const colorScale = useMemo(() => getColorScale(layer.mapVariable, darkMap), [layer.mapVariable, darkMap]);
   const gradient = useMemo(() => makeGradient(layer, darkMap), [layer, darkMap]);
+
+  useEffect(() => {
+    selectedHourRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [selectedTime]);
 
   return (
     <section className={styles.panel} aria-label="Map legend and forecast timeline">
@@ -110,6 +115,7 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
                 return (
                   <button
                     type="button"
+                    ref={selected ? selectedHourRef : undefined}
                     key={point.time}
                     className={selected ? styles.hourSelected : ""}
                     aria-pressed={selected}
