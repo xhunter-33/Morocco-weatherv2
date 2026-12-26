@@ -263,6 +263,12 @@ try {
     return !!panel && (panel.querySelectorAll('[class*="ensembleModel"]').length > 0 ||
       /temporarily unavailable|No matching ensemble time/i.test(panel.textContent ?? ""));
   }, null, { timeout: 45000 });
+  const ensemblePanelText = (await ensemblePanel.textContent()) ?? "";
+  const ensembleApiResponses = forecastResponses.filter(item => item.url.includes("ensemble-api"));
+  const ensembleApiFailures = requestFailures.filter(item => item.url.includes("ensemble-api"));
+  console.log("DIAG ensemble panel state: " + ensemblePanelText);
+  console.log("DIAG ensemble API responses: " + JSON.stringify(ensembleApiResponses));
+  console.log("DIAG ensemble API failures: " + JSON.stringify(ensembleApiFailures));
   const ensembleRows = ensemblePanel.locator('article[class*="ensembleModel"]');
   if (await ensembleRows.count() > 0) {
     const firstEnsembleRow = await ensembleRows.first().textContent() ?? "";
