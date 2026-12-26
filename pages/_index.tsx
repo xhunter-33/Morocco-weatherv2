@@ -64,11 +64,11 @@ const moroccoLocations: Place[] = [
   { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
   { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
 ];
-const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[]; mapVariable: string }[] = [
+const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: number[]; scaleMin: number; scaleMax: number; mapVariable: string }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: [-10, 0, 10, 20, 30, 40], scaleMin: -10, scaleMax: 40, mapVariable: "temperature_2m" },
-  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [0, 0.2, 1, 3, 8, 20, 30], scaleMin: 0, scaleMax: 30, mapVariable: "precipitation" },
+  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [0, 2, 6, 12, 20, 30], scaleMin: 0, scaleMax: 30, mapVariable: "precipitation" },
   { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "m/s", legend: [0, 1, 3, 5, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "wind_speed_10m" },
-  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: [0, 0.5, 1, 3, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "snowfall" },
+  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: [0, 2, 5, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "snowfall" },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90], scaleMin: 0, scaleMax: 90, mapVariable: "cloud_cover" },
 ];
 const rasterMapStyle = (id: string, tileUrl: string, attribution: string) => ({
