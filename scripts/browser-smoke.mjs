@@ -57,7 +57,9 @@ try {
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
 
+  await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: "Show all Morocco" }).click();
+  await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: "Show forecast for Marrakech" }).click();
   await page.getByRole("heading", { name: "Marrakech", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS map city marker tap selects the forecast location");
