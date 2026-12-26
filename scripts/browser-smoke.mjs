@@ -70,10 +70,13 @@ try {
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: "Show all Morocco" }).click();
   await page.getByRole("button", { name: "Toggle menu" }).click();
-  await page.getByRole("button", { name: "Show forecast for Marrakech" }).click();
-  await page.getByRole("heading", { name: "Marrakech", exact: true }).waitFor({ timeout: 10000 });
-  console.log("PASS map city marker tap selects the forecast location");
-  await captureRuntime("map marker tap");
+  const mapCanvas = page.locator(".maplibregl-canvas").first();
+  const mapBounds = await mapCanvas.boundingBox();
+  if (!mapBounds) throw new Error("Map canvas has no visible bounds");
+  await page.mouse.click(mapBounds.x + mapBounds.width * 0.5, mapBounds.y + mapBounds.height * 0.5);
+  await page.getByRole("heading", { name: "Map point", exact: true }).waitFor({ timeout: 10000 });
+  console.log("PASS map tap selects a coordinate forecast without city-dot markers");
+  await captureRuntime("map coordinate selection");
 
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: /Rain/ }).first().click();
