@@ -15,6 +15,12 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 const pageErrors = [];
+const captureRuntime = async (stage) => {
+  const errors = await page.evaluate(() => window.__runtimeErrors ?? []);
+  if (errors.length) console.log(`DIAG runtime errors after ${stage}: ${JSON.stringify(errors)}`);
+};
+page.on("worker", worker => console.log(`DIAG worker created: ${worker.url()}`));
+context.on("serviceworker", worker => console.log(`DIAG service worker: ${worker.url()}`));
 const consoleErrors = [];
 await page.addInitScript(() => {
   window.__runtimeErrors = [];
@@ -47,15 +53,18 @@ try {
   await page.getByText("MOROCCO", { exact: false }).first().waitFor({ timeout: 20000 });
   await page.locator(".maplibregl-canvas").waitFor({ timeout: 20000 });
   console.log("PASS live site loads and MapLibre canvas initializes");
+  await captureRuntime("map initialization");
 
   await page.getByRole("heading", { name: "Your location", exact: true }).waitFor({ timeout: 15000 });
   console.log("PASS browser geolocation selects device coordinates");
+  await captureRuntime("geolocation");
 
   await page.getByRole("button", { name: "Choose forecast city" }).click();
   await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Imlil");
   await page.getByRole("button", { name: /Imlil Marrakech-Safi/ }).click();
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
+  await captureRuntime("city picker");
 
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: "Show all Morocco" }).click();
@@ -63,11 +72,13 @@ try {
   await page.getByRole("button", { name: "Show forecast for Marrakech" }).click();
   await page.getByRole("heading", { name: "Marrakech", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS map city marker tap selects the forecast location");
+  await captureRuntime("map marker tap");
 
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: /Rain/ }).first().click();
   await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS mobile menu and weather measurement selector");
+  await captureRuntime("weather selector");
 
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog", { name: "Weather settings" });
@@ -78,16 +89,19 @@ try {
   await settings.getByRole("button", { name: "Reset all preferences" }).click();
   await settings.getByRole("button", { name: "Close" }).click();
   console.log("PASS settings dialog, unit selection and reset");
+  await captureRuntime("settings");
 
   await page.getByRole("button", { name: "Help and guide" }).click();
   await page.getByRole("dialog", { name: "Help and guide" }).waitFor({ timeout: 10000 });
   await page.getByRole("button", { name: "Close" }).click();
   console.log("PASS help dialog opens and closes");
+  await captureRuntime("help");
 
   const timelineThumb = page.locator("[class*=\"timeSlider\"] [role=\"slider\"]").first();
   await timelineThumb.waitFor({ timeout: 10000 });
   await timelineThumb.press("ArrowRight");
   console.log("PASS forecast timeline control renders and accepts keyboard input");
+  await captureRuntime("timeline");
 
   const status = page.locator("[class*=\"topMeta\"] strong").first();
   await page.waitForFunction(() => {
@@ -99,6 +113,7 @@ try {
     throw new Error(`Point forecast did not reach live state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
   }
   console.log("PASS point forecast reaches the live UI");
+  await captureRuntime("live forecast");
 
   await page.waitForTimeout(2500);
   const successfulTiles = tileResponses.filter(item => item.status >= 200 && item.status < 300);
@@ -107,6 +122,9 @@ try {
   }
   console.log(`PASS Esri basemap tiles loaded (${successfulTiles.length} successful responses)`);
 
+  const workerResources = await page.evaluate(() => performance.getEntriesByType("resource").filter(entry => /worker/i.test(entry.name)).map(entry => entry.name));
+  console.log(`DIAG worker resources: ${JSON.stringify(workerResources)}`);
+  await captureRuntime("basemap tiles");
   const windowErrors = await page.evaluate(() => window.__runtimeErrors ?? []);
   if (pageErrors.length || consoleErrors.length || windowErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Window errors: ${JSON.stringify(windowErrors)}. Console errors: ${JSON.stringify(consoleErrors)}`);
   for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
