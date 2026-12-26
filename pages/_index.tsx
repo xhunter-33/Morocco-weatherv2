@@ -1,12 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
-import { setWorkerUrl } from "maplibre-gl";
-// @ts-ignore Vite resolves this worker URL at build time.
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-setWorkerUrl(workerUrl);
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
