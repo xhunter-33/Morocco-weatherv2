@@ -171,8 +171,14 @@ try {
   await selects.nth(3).click();
   await page.getByRole("option", { name: /Fahrenheit/ }).click();
   await settings.getByRole("button", { name: "Reset all preferences" }).click();
+  const resetLanguage = (await selects.nth(0).textContent()) ?? "";
+  const resetTheme = (await selects.nth(2).textContent()) ?? "";
+  const resetTemperature = (await selects.nth(3).textContent()) ?? "";
+  if (!resetLanguage.includes("English") || !resetTheme.includes("Dark") || !resetTemperature.includes("Celsius")) {
+    throw new Error("Reset all preferences did not restore language, theme and temperature units");
+  }
   await settings.getByRole("button", { name: "Close" }).click();
-  console.log("PASS settings dialog, unit selection and reset");
+  console.log("PASS settings dialog, unit selection and complete preference reset");
   await captureRuntime("settings");
 
   await page.getByRole("button", { name: "Help and guide" }).click();
@@ -213,6 +219,30 @@ try {
   console.log("PASS point forecast reaches the ready UI");
   await captureRuntime("live forecast");
 
+  await layerTrigger.click();
+  await page.getByRole("button", { name: /Temperature.*°C/ }).click();
+  const displayedTemperature = (await page.locator('[class*="readingMain"] strong').textContent())?.trim() ?? "";
+  if (!/^-?\d+°C$/.test(displayedTemperature)) {
+    throw new Error("Temperature display must show the rounded model value without an invented uncertainty band: " + displayedTemperature);
+  }
+  console.log("PASS temperature display shows the model value without a fabricated ±1° range");
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  const languageSettings = page.getByRole("dialog", { name: "Weather settings" });
+  const languageSelects = languageSettings.getByRole("combobox");
+  await languageSelects.nth(0).click();
+  await page.getByRole("option", { name: "Français" }).click();
+  await languageSettings.getByRole("button", { name: "Close" }).click();
+  await page.locator('button[class*="weatherLayerTrigger"]').click();
+  await page.getByRole("button", { name: /Pluie.*mm\/h/ }).waitFor({ timeout: 10000 });
+  console.log("PASS French interface translates the core weather-layer controls");
+  await page.locator('button[class*="weatherLayerTrigger"]').click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const restoreSettings = page.getByRole("dialog", { name: "Weather settings" });
+  await restoreSettings.getByRole("combobox").nth(0).click();
+  await page.getByRole("option", { name: "English" }).click();
+  await restoreSettings.getByRole("button", { name: "Close" }).click();
+
   const upperAirPanel = page.locator('[aria-label="Upper-air atmospheric analysis"]');
   await upperAirPanel.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => {
@@ -225,6 +255,24 @@ try {
   await upperAirPanel.getByText("850 hPa temperature", { exact: true }).waitFor({ timeout: 10000 });
   await upperAirPanel.getByText("500 hPa geopotential height", { exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS lazy-loaded ECMWF upper-air panel renders pressure-level diagnostics");
+
+  const ensemblePanel = page.locator('[aria-label="Ensemble forecast probabilities"]');
+  await ensemblePanel.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="Ensemble forecast probabilities"]');
+    return !!panel && (panel.querySelectorAll('[class*="ensembleModel"]').length > 0 ||
+      /temporarily unavailable|No matching ensemble time/i.test(panel.textContent ?? ""));
+  }, null, { timeout: 45000 });
+  const ensembleRows = ensemblePanel.locator('article[class*="ensembleModel"]');
+  if (await ensembleRows.count() > 0) {
+    const firstEnsembleRow = await ensembleRows.first().textContent() ?? "";
+    if (!firstEnsembleRow.includes("Rain next 24h") || !firstEnsembleRow.includes("Snow next 24h")) {
+      throw new Error("Ensemble outlook is missing separate rain and snow accumulation guidance: " + firstEnsembleRow);
+    }
+    console.log("PASS ensemble panel exposes separate rain and snowfall accumulation probabilities");
+  } else {
+    console.log("PASS ensemble panel reports unavailable guidance without blocking the primary forecast");
+  }
 
   const comparisonPanel = page.locator('[aria-label="Deterministic model comparison"]').first();
   await comparisonPanel.scrollIntoViewIfNeeded();

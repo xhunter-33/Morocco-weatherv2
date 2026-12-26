@@ -102,7 +102,7 @@ export default function ModelComparison({ latitude, longitude, selectedTime }: {
         <div><span>Wind range</span><b>{windRange ? `${format(windRange.min, " km/h")}–${format(windRange.max, " km/h")}` : "Not enough matching models"}</b></div>
       </div>
       <div className={styles.tableWrap}>
-        <div className={styles.headerRow}><span>MODEL</span><span>TEMP</span><span>RAIN</span><span>SNOW</span><span>WIND</span></div>
+        <div className={styles.headerRow}><span>MODEL</span><span>TEMP</span><span>PRECIP</span><span>SNOW</span><span>WIND</span></div>
         {rows.map(row => <div className={styles.dataRow} key={row.id}>
           <strong>{row.label}</strong>
           <span>{format(row.index < 0 ? null : row.temperature[row.index], "°C")}</span>

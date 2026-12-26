@@ -69,9 +69,10 @@ function dateString(date: Date) {
 }
 
 async function readJson(url: string, signal: AbortSignal): Promise<ApiResponse> {
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
-    signal,
+    signal: requestSignal,
   });
   if (!response.ok) throw new Error(`Weather archive returned HTTP ${response.status}`);
   const data = await response.json() as ApiResponse;
@@ -93,7 +94,6 @@ async function calculateAccuracy(
   const start = dateString(startDate);
   const end = dateString(endDate);
 
-  const location = `latitude=${latitude}&longitude=${longitude}`;
   const archiveParams = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
