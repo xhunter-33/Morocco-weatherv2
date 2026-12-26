@@ -11,6 +11,26 @@ export type InputType = z.infer<typeof schema>;
 
 const numericSeries = z.array(z.number().finite().nullable());
 
+const hourlySchema = z.object({
+  time: z.array(z.string()),
+  temperature_2m: numericSeries,
+  precipitation: numericSeries,
+  rain: numericSeries,
+  snowfall: numericSeries,
+  wind_speed_10m: numericSeries,
+  wind_direction_10m: numericSeries,
+  cloud_cover: numericSeries,
+  relative_humidity_2m: numericSeries,
+  dew_point_2m: numericSeries,
+  pressure_msl: numericSeries,
+  wind_gusts_10m: numericSeries,
+  cape: numericSeries,
+  convective_inhibition: numericSeries,
+  lifted_index: numericSeries,
+  freezing_level_height: numericSeries,
+  visibility: numericSeries,
+});
+
 export const forecastResponseSchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
@@ -18,25 +38,7 @@ export const forecastResponseSchema = z.object({
   timezone_abbreviation: z.string(),
   utc_offset_seconds: z.number(),
   generationtime_ms: z.number(),
-  hourly: z.object({
-    time: z.array(z.string()),
-    temperature_2m: numericSeries,
-    precipitation: numericSeries,
-    rain: numericSeries,
-    snowfall: numericSeries,
-    wind_speed_10m: numericSeries,
-    wind_direction_10m: numericSeries,
-    cloud_cover: numericSeries,
-    relative_humidity_2m: numericSeries,
-    dew_point_2m: numericSeries,
-    pressure_msl: numericSeries,
-    wind_gusts_10m: numericSeries,
-    cape: numericSeries,
-    convective_inhibition: numericSeries,
-    lifted_index: numericSeries,
-    freezing_level_height: numericSeries,
-    visibility: numericSeries,
-  }),
+  hourly: hourlySchema,
   daily: z.object({
     time: z.array(z.string()),
     temperature_2m_max: numericSeries,
@@ -48,7 +50,35 @@ export const forecastResponseSchema = z.object({
 
 export type OutputType = z.infer<typeof forecastResponseSchema>;
 
-function assertAlignedSeries(times: string[], series: Record<string, number[] | (number | null)[]>) {
+const baseHourly = [
+  "temperature_2m", "precipitation", "rain", "snowfall", "wind_speed_10m",
+  "wind_direction_10m", "wind_gusts_10m", "cloud_cover", "relative_humidity_2m",
+  "dew_point_2m", "pressure_msl",
+] as const;
+
+// Only request diagnostics documented for the selected global model. The API
+// can reject unsupported variables rather than returning an empty series.
+const diagnosticVariables: Record<ForecastModel, string[]> = {
+  ecmwf_ifs_hres: ["cape", "convective_inhibition", "visibility"],
+  ncep_gfs_global: ["cape", "convective_inhibition", "lifted_index", "freezing_level_height", "visibility"],
+  icon_global: ["cape", "freezing_level_height"],
+  ukmo_global_deterministic_10km: ["convective_inhibition"],
+  ecmwf_aifs025_single: ["cape"],
+  cma_grapes_global: ["cape", "convective_inhibition", "lifted_index", "visibility"],
+};
+
+const diagnosticKeys = [
+  "cape", "convective_inhibition", "lifted_index", "freezing_level_height", "visibility",
+] as const;
+
+function nullableSeries(value: unknown, length: number): (number | null)[] {
+  if (Array.isArray(value) && value.length === length) {
+    return value.map((item) => typeof item === "number" && Number.isFinite(item) ? item : null);
+  }
+  return Array.from({ length }, () => null);
+}
+
+function assertAlignedSeries(times: string[], series: Record<string, (number | null)[]>) {
   if (times.length === 0 || Object.values(series).some((values) => values.length !== times.length)) {
     throw new Error("The forecast provider returned mismatched time-series data.");
   }
@@ -56,10 +86,11 @@ function assertAlignedSeries(times: string[], series: Record<string, number[] | 
 
 export const getForecast = async (input: InputType, init?: RequestInit): Promise<OutputType> => {
   const valid = schema.parse(input);
+  const requestedHourly = [...baseHourly, ...diagnosticVariables[valid.model]];
   const query = new URLSearchParams({
     latitude: String(valid.latitude),
     longitude: String(valid.longitude),
-    hourly: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,relative_humidity_2m,dew_point_2m,pressure_msl,cape,convective_inhibition,lifted_index,freezing_level_height,visibility",
+    hourly: requestedHourly.join(","),
     daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum",
     forecast_days: "7",
     timezone: "auto",
@@ -85,35 +116,63 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   }
 
   const raw: unknown = await response.json();
-  const parsed = forecastResponseSchema.safeParse(raw);
-  if (!parsed.success) {
+  const envelope = z.object({
+    latitude: z.number(),
+    longitude: z.number(),
+    timezone: z.string().min(1),
+    timezone_abbreviation: z.string(),
+    utc_offset_seconds: z.number(),
+    generationtime_ms: z.number(),
+    hourly: z.object({ time: z.array(z.string()) }).passthrough(),
+    daily: z.object({
+      time: z.array(z.string()),
+      temperature_2m_max: numericSeries,
+      temperature_2m_min: numericSeries,
+      precipitation_sum: numericSeries,
+      snowfall_sum: numericSeries,
+    }),
+  }).safeParse(raw);
+
+  if (!envelope.success) {
     throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
   }
 
-  assertAlignedSeries(parsed.data.hourly.time, {
-    temperature_2m: parsed.data.hourly.temperature_2m,
-    precipitation: parsed.data.hourly.precipitation,
-    rain: parsed.data.hourly.rain,
-    snowfall: parsed.data.hourly.snowfall,
-    wind_speed_10m: parsed.data.hourly.wind_speed_10m,
-    wind_direction_10m: parsed.data.hourly.wind_direction_10m,
-    cloud_cover: parsed.data.hourly.cloud_cover,
-    relative_humidity_2m: parsed.data.hourly.relative_humidity_2m,
-    dew_point_2m: parsed.data.hourly.dew_point_2m,
-    pressure_msl: parsed.data.hourly.pressure_msl,
-    wind_gusts_10m: parsed.data.hourly.wind_gusts_10m,
-    cape: parsed.data.hourly.cape,
-    convective_inhibition: parsed.data.hourly.convective_inhibition,
-    lifted_index: parsed.data.hourly.lifted_index,
-    freezing_level_height: parsed.data.hourly.freezing_level_height,
-    visibility: parsed.data.hourly.visibility,
+  const hourlyTime = envelope.data.hourly.time;
+  const normalizedHourly = {
+    time: hourlyTime,
+    temperature_2m: nullableSeries(envelope.data.hourly.temperature_2m, hourlyTime.length),
+    precipitation: nullableSeries(envelope.data.hourly.precipitation, hourlyTime.length),
+    rain: nullableSeries(envelope.data.hourly.rain, hourlyTime.length),
+    snowfall: nullableSeries(envelope.data.hourly.snowfall, hourlyTime.length),
+    wind_speed_10m: nullableSeries(envelope.data.hourly.wind_speed_10m, hourlyTime.length),
+    wind_direction_10m: nullableSeries(envelope.data.hourly.wind_direction_10m, hourlyTime.length),
+    cloud_cover: nullableSeries(envelope.data.hourly.cloud_cover, hourlyTime.length),
+    relative_humidity_2m: nullableSeries(envelope.data.hourly.relative_humidity_2m, hourlyTime.length),
+    dew_point_2m: nullableSeries(envelope.data.hourly.dew_point_2m, hourlyTime.length),
+    pressure_msl: nullableSeries(envelope.data.hourly.pressure_msl, hourlyTime.length),
+    wind_gusts_10m: nullableSeries(envelope.data.hourly.wind_gusts_10m, hourlyTime.length),
+    cape: nullableSeries(envelope.data.hourly.cape, hourlyTime.length),
+    convective_inhibition: nullableSeries(envelope.data.hourly.convective_inhibition, hourlyTime.length),
+    lifted_index: nullableSeries(envelope.data.hourly.lifted_index, hourlyTime.length),
+    freezing_level_height: nullableSeries(envelope.data.hourly.freezing_level_height, hourlyTime.length),
+    visibility: nullableSeries(envelope.data.hourly.visibility, hourlyTime.length),
+  };
+
+  assertAlignedSeries(hourlyTime, normalizedHourly);
+  assertAlignedSeries(envelope.data.daily.time, {
+    temperature_2m_max: envelope.data.daily.temperature_2m_max,
+    temperature_2m_min: envelope.data.daily.temperature_2m_min,
+    precipitation_sum: envelope.data.daily.precipitation_sum,
+    snowfall_sum: envelope.data.daily.snowfall_sum,
   });
-  assertAlignedSeries(parsed.data.daily.time, {
-    temperature_2m_max: parsed.data.daily.temperature_2m_max,
-    temperature_2m_min: parsed.data.daily.temperature_2m_min,
-    precipitation_sum: parsed.data.daily.precipitation_sum,
-    snowfall_sum: parsed.data.daily.snowfall_sum,
+
+  const parsed = forecastResponseSchema.safeParse({
+    ...envelope.data,
+    hourly: normalizedHourly,
   });
+  if (!parsed.success) {
+    throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
+  }
 
   return parsed.data;
 };
