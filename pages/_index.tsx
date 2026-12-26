@@ -9,7 +9,7 @@ import { Button } from "../components/Button";
 import { Input } from "../components/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
 import styles from "./_index.module.css";
-import { Activity, Cloud, CloudRain, CloudSnow, Compass, Crosshair, ChevronDown, Droplets, HelpCircle, LocateFixed, Map as MapIcon, Menu, RefreshCw, Search, Settings, Snowflake, Sun, Wind, X } from "lucide-react";
+import { Activity, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Compass, Crosshair, ChevronDown, Droplets, HelpCircle, LocateFixed, Map as MapIcon, Menu, RefreshCw, Search, Settings, Snowflake, Sun, Wind, X } from "lucide-react";
 import { useEcmwfForecast, useEnsembleForecast } from "../helpers/useEcmwfForecast";
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
@@ -95,6 +95,19 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
+function weatherIcon(code: number | null) {
+  if (code == null) return <Cloud size={15}/>;
+  if (code === 0) return {weatherIcon(forecast?.hourly.weather_code[index] ?? null)};
+  if (code <= 2) return <CloudSun size={15}/>;
+  if (code === 3) return <Cloud size={15}/>;
+  if (code === 45 || code === 48) return <CloudFog size={15}/>;
+  if ([51, 53, 55, 56, 57].includes(code)) return <CloudDrizzle size={15}/>;
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return <CloudRain size={15}/>;
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return <CloudSnow size={15}/>;
+  if ([95, 96, 99].includes(code)) return <CloudLightning size={15}/>;
+  return <Cloud size={15}/>;
+}
+
 function forecastTimeToEpoch(value: string, timezone: string): number {
   const [datePart, timePart = "00:00:00"] = value.split("T");
   const [year, month, day] = datePart.split("-").map(Number);
