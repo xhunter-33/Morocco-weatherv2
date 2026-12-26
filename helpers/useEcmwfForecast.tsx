@@ -167,9 +167,10 @@ export type UpperAirDiagnostics = {
   vertical_velocity_700hPa: (number | null)[];
 };
 
-export function useUpperAirDiagnostics(latitude: number, longitude: number) {
+export function useUpperAirDiagnostics(latitude: number, longitude: number, enabled = true) {
   return useQuery({
     queryKey: ["ecmwf-upper-air", latitude, longitude],
+    enabled,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: 1,
