@@ -16,6 +16,7 @@ import { Slider } from "../components/Slider";
 import ForecastAccuracy from "../components/ForecastAccuracy";
 import ModelComparison from "../components/ModelComparison";
 import AirQualityPanel from "../components/AirQualityPanel";
+import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
@@ -582,6 +583,7 @@ export default function HomePage() {
 
   const filteredPlaces = useMemo(() => moroccoLocations.filter(p => `${p.name} ${p.region}`.toLowerCase().includes(query.toLowerCase())), [query]);
   const activeLayer = layers.find(l => l.id === layer)!;
+  const mapTimelineHours = useMemo(() => forecast?.hourly.time.map((time, index) => ({ index, time })) ?? [], [forecast?.hourly.time]);
   const choosePlace = (p: Place) => { setPlace(p); setQuery(""); setSearchOpen(false); setCityPickerOpen(false); setMenuOpen(false); setHour(0); setSelectedDay(null); setLocationStatus("Manual city selected"); setLocationError(""); };
 
   return (
@@ -619,6 +621,19 @@ export default function HomePage() {
             </div>}
           </div>
           <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
+          <MapLegendTimeline
+            layer={activeLayer}
+            hours={mapTimelineHours}
+            selectedTime={forecast?.hourly.time[selectedForecastIndex]}
+            onSelectHour={(index, date) => {
+              const dayIndices = forecast?.hourly.time
+                .map((time, position) => time.slice(0, 10) === date ? position : -1)
+                .filter(position => position >= 0) ?? [];
+              setSelectedDay(date);
+              setHour(Math.max(0, dayIndices.indexOf(index)));
+              setLayerPickerOpen(false);
+            }}
+          />
           <div className={styles.weatherMapStamp} aria-live="polite">{weatherMapStatus}</div>
           <div className={styles.baseMapSwitcher} role="group" aria-label="Choose map style">
             <button type="button" className={baseMapStyle === "topographic" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "topographic"} onClick={() => setBaseMapStyle("topographic")}>{t("Topo")}</button>
