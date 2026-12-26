@@ -62,7 +62,7 @@ const moroccoLocations: Place[] = [
 ];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[] }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"] },
-  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm per hour", legend: ["0", "1", "5", "10", "25+"] }
+  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm", legend: ["0", "1", "5", "10", "25+"] }
   { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"] },
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
@@ -95,6 +95,20 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
+function forecastTimeToEpoch(value: string, timezone: string): number {
+  const [datePart, timePart = "00:00:00"] = value.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour = 0, minute = 0, second = 0] = timePart.split(":").map(Number);
+  const naiveUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(naiveUtc));
+  const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
+  const representedUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+  return naiveUtc - (representedUtc - naiveUtc);
+}
+
 export default function HomePage() {
   const mapNode = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -320,7 +334,7 @@ export default function HomePage() {
     const map = mapRef.current;
     const selectedTime = forecast?.hourly.time[selectedForecastIndex];
     if (!map || !mapStyleLoaded || !weatherValidTimes.length || !selectedTime) return;
-    const targetTime = Date.parse(selectedTime);
+    const targetTime = forecastTimeToEpoch(selectedTime, forecast?.timezone ?? "Africa/Casablanca");
     let validIndex = 0;
     let smallestGap = Number.POSITIVE_INFINITY;
     weatherValidTimes.forEach((time, index) => {
@@ -344,7 +358,7 @@ export default function HomePage() {
         });
       }
       if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", layer === "precipitation" ? "visible" : "none");
-      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · mm/h");
+      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · mm · model timestep");
     } catch (error) {
       console.warn("Morocco WX precipitation layer error:", error);
       setWeatherMapStatus("Precipitation layer unavailable");
@@ -377,7 +391,7 @@ export default function HomePage() {
           <div className={styles.selectedPlace}><div className={styles.placePin}><MapIcon size={17}/></div><div className={styles.placeInfo}><strong>{place.name}</strong><span>{place.region}</span></div><Button variant="ghost" size="icon-sm" onClick={() => mapRef.current?.fitBounds(MOROCCO_BOUNDS, { padding: 48, duration: 650 })} aria-label="Show all Morocco"><LocateFixed size={16}/></Button></div>
           <div className={styles.sideDivider}/>
           <div className={styles.sectionLabel}>MODEL DETAILS</div>
-          <div className={styles.modelCard}><div className={styles.modelRow}><span>Forecast model</span><strong>{activeForecastModel.label}</strong></div><div className={styles.modelRow}><span>Grid spacing</span><strong>{activeForecastModel.resolution}</strong></div><div className={styles.modelRow}><span>Data status</span><strong className={styles.demoText}>{forecast ? "Live API data" : forecastQuery.isLoading ? "Loading…" : "Unavailable"}</strong></div><div className={styles.modelNote}>Point forecasts come from the selected global model via Open-Meteo. The map currently shows locations only; live gridded weather shading is not connected yet.</div></div>
+          <div className={styles.modelCard}><div className={styles.modelRow}><span>Forecast model</span><strong>{activeForecastModel.label}</strong></div><div className={styles.modelRow}><span>Grid spacing</span><strong>{activeForecastModel.resolution}</strong></div><div className={styles.modelRow}><span>Data status</span><strong className={styles.demoText}>{forecast ? "Live API data" : forecastQuery.isLoading ? "Loading…" : "Unavailable"}</strong></div><div className={styles.modelNote}>Point forecasts come from the selected global model via Open-Meteo. The map shows ECMWF IFS precipitation grid shading when available; other variables remain point forecasts.</div></div>
           <div className={styles.sidebarFooter}><span>BUILT FOR MOROCCO</span><span>v0.1 · PREVIEW</span></div>
         </aside>
 
@@ -473,7 +487,7 @@ export default function HomePage() {
             </div>
             <p className={styles.ensembleFootnote}>Percentages are raw ensemble-member frequencies for the selected time, not locally calibrated probabilities. P10–P90 shows the central 80% temperature range. Source: Open-Meteo ensemble data.</p>
           </section>
-          <ForecastAccuracy latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
+          <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? "Forecast for your device location" : locationStatus}</span><button type="button" onClick={requestLocation}>Locate me</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Official DGM weather warnings">
