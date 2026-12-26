@@ -325,7 +325,7 @@ try {
     console.log("PASS national monitor loads 40 locations and filters city search");
   } else {
     const nationalError = (await nationalPanel.locator('[role="alert"]').first().textContent()) ?? "";
-    if (!nationalError) throw new Error("National monitor has neither city rows nor a visible error state");
+    if (!nationalError || /400|Bad Request/i.test(nationalError)) throw new Error("National monitor returned an invalid upstream request instead of usable data: " + nationalError);
     console.log("PASS national monitor displays a graceful upstream error state");
   }
 
