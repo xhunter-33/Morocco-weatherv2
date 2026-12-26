@@ -325,3 +325,37 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .lightTheme .ensembleSpread strong{color:#315f5b}
 .lightTheme .ensembleSpread span{color:#334e59}
 .lightTheme .ensembleSpread small{color:#657e88}
+
+
+/* Language direction and script support */
+.appShell[dir="rtl"] { direction: rtl; }
+.appShell[dir="rtl"] .topbar,
+.appShell[dir="rtl"] .settingRow,
+.appShell[dir="rtl"] .modelRow,
+.appShell[dir="rtl"] .selectedPlace,
+.appShell[dir="rtl"] .locationTitleRow { direction: rtl; }
+.appShell[dir="rtl"] .settingRow,
+.appShell[dir="rtl"] .modelRow { text-align: right; }
+.appShell[dir="rtl"] .settingRow > div { text-align: right; }
+.appShell[dir="rtl"] .weatherLayerMenu button { text-align: right; }
+.appShell[dir="rtl"] .weatherLayerMenu button small { margin-left: 0; margin-right: auto; }
+.appShell[dir="rtl"] .searchWrap input,
+.appShell[dir="rtl"] .searchResult,
+.appShell[dir="rtl"] .placeInfo,
+.appShell[dir="rtl"] .panelHeader,
+.appShell[dir="rtl"] .forecastHead,
+.appShell[dir="rtl"] .modelCard,
+.appShell[dir="rtl"] .helpContent { text-align: right; }
+.appShell[dir="rtl"] .weatherLayerPicker { left: auto; right: 18px; }
+.appShell[dir="rtl"] .weatherLayerMenu { left: auto; right: 0; }
+.appShell[dir="rtl"] .baseMapSwitcher { left: auto; right: 18px; }
+.appShell[dir="rtl"] .weatherMapStamp { right: auto; left: 18px; }
+.appShell[dir="rtl"] .daySelected { box-shadow: inset -3px 0 #79c8bd; }
+.appShell[dir="rtl"] .panelFootnote { text-align: right; }
+.appShell[lang="zgh"] { font-family: "Noto Sans Tifinagh", "Manrope", sans-serif; }
+.appShell[lang="ar"] { font-family: "Noto Sans Arabic", "Manrope", sans-serif; }
+@media(max-width:680px) {
+  .appShell[dir="rtl"] .weatherLayerPicker { right: 10px; left: auto; }
+  .appShell[dir="rtl"] .baseMapSwitcher { right: 10px; left: auto; }
+  .appShell[dir="rtl"] .weatherMapStamp { left: 10px; right: auto; }
+}
