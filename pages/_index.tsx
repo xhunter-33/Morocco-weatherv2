@@ -644,7 +644,7 @@ export default function HomePage() {
         map.addSource(sourceId, { type: "raster", url: sourceUrl, tileSize: 256 });
         map.addLayer({ id: layerId, type: "raster", source: sourceId, layout: { visibility: "visible" }, paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 } });
       }
-      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + selectedLayer.unit + " · " + variable);
+      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { timeZone: forecast?.timezone ?? "Africa/Casablanca", weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + selectedLayer.unit + " · " + variable);
     } catch (error) {
       hideWeatherLayer();
       console.warn("Morocco WX weather layer error:", error);
