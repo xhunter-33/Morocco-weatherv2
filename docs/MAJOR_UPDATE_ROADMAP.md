@@ -54,8 +54,8 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 ## Historical climate archive centre
 
 - Added a date-range-driven ERA5 / ERA5-Land daily archive for the selected map location.
-- Includes daily mean/max/min temperature, precipitation, snowfall, maximum wind, sunshine duration and period summaries.
-- Keeps reanalysis clearly separated from observations and operational forecasts; dataset start dates differ (ERA5 1940, ERA5-Land 1950).
+- ERA5 includes daily mean/max/min temperature, precipitation, snowfall, maximum wind and sunshine. ERA5-Land is limited to its supported temperature fields in this panel; unsupported precipitation, snow, wind and radiation fields remain unavailable.
+- Keeps reanalysis clearly separated from observations and operational forecasts; dataset start dates differ (ERA5 1940, ERA5-Land 1950), and both products publish with an approximately five-day delay.
 - Remaining enhancement: add multi-year monthly climatology and anomaly comparison only after the relevant climate API variables and response contracts are independently validated.
 
 ## Remaining workstreams
