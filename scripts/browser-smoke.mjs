@@ -80,7 +80,7 @@ try {
 
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
-  await page.getByRole("button", { name: /Rain.*mm\\/h/ }).click();
+  await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
   await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
   const legendPanel = page.locator('section[aria-label="Map legend and forecast timeline"]');
   await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 10000 });
@@ -96,17 +96,17 @@ try {
     throw new Error("Selecting an hour did not update the timeline's selected state");
   }
   const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
-  const selectedHour = selectedHourLabel?.match(/(\\d{2}):00$/)?.[1];
+  const selectedHour = selectedHourLabel?.match(/(\d{2}):00$/)?.[1];
   if (!selectedHour || !selectedReading?.includes(`T${selectedHour}:00`)) {
     throw new Error(`Selected map timeline hour did not sync to the point forecast: ${selectedHourLabel} / ${selectedReading}`);
   }
   console.log("PASS day-grouped map timeline selects an hour and synchronizes the point forecast");
   const layerCases = [
     { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C" },
-    { name: /Wind.*m\\/s/, label: "Wind colour scale", unit: "m/s" },
-    { name: /Snow.*cm\\/h/, label: "Snow colour scale", unit: "cm/h" },
+    { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s" },
+    { name: /Snow.*cm\/h/, label: "Snow colour scale", unit: "cm/h" },
     { name: /Clouds.*%/, label: "Clouds colour scale", unit: "%" },
-    { name: /Rain.*mm\\/h/, label: "Rain colour scale", unit: "mm/h" },
+    { name: /Rain.*mm\/h/, label: "Rain colour scale", unit: "mm/h" },
   ];
   const observedGradients = new Set([rainGradient]);
   for (const layerCase of layerCases) {
