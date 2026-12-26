@@ -1,59 +1,62 @@
-# Morocco Weather — Major Update Preparation
+# Morocco Weather — Current Architecture and Remaining Work
 
-This repository is the independent application source. The published Floot site is a separate backup and is not modified by this repository.
+This repository is the independent React, TypeScript and Vite application. GitHub Pages publishes only the `main` branch; work on feature branches remains unpublished until merged.
 
 ## Current architecture
 
-- React + TypeScript + Vite frontend.
-- MapLibre map with Morocco-focused city markers and base-map styles.
-- ECMWF IFS point forecasts requested from Open-Meteo.
-- TanStack Query for request caching and lifecycle management.
-- GitHub Actions type-check/build/deploy pipeline.
-- GitHub Pages static hosting.
-- Installable web-app metadata and a small offline app-shell cache.
+- React + TypeScript + Vite frontend with TanStack Query.
+- MapLibre map with Esri topographic, satellite and street basemaps.
+- Six selectable global deterministic forecast models through Open-Meteo: ECMWF IFS HRES, NOAA GFS, DWD ICON, UKMO Global, ECMWF AIFS and CMA GRAPES.
+- Seven ensemble model feeds, requested only when the ensemble panel approaches the viewport.
+- Forty Moroccan city/town presets, map-coordinate selection and optional device geolocation.
+- An approximate Morocco coverage polygon guards map taps and device coordinates. It is not an authoritative administrative boundary.
+- ECMWF IFS precipitation raster shading is available when the selected forecast hour matches a published grid time. Temperature, wind, snowfall and cloud selections are point-forecast values, not gridded map overlays.
+- Forecast Accuracy Lab compares archived forecast vintages with ERA5 reanalysis. ERA5 is a reanalysis proxy, not independent station observations.
+- GitHub Actions type-check/build/deploy pipeline and GitHub Pages static hosting.
 
-## Reliability work already in place
+## Reliability and experience features
 
-- Runtime validation of upstream forecast payloads.
-- Consistency checks for hourly and daily time-series lengths.
-- Request cancellation when a city query is superseded.
-- A 15-second forecast request timeout.
-- Cached forecast data retained for one hour in the query client.
-- React error boundary with a recovery action.
-- Service worker caches the app shell and same-origin static assets only; live weather API responses and third-party map tiles are deliberately not cached as if they were current.
-- Deployment is blocked unless TypeScript type-checking and the production build both pass.
+- Runtime validation of upstream forecast payloads and aligned hourly/daily series.
+- Request cancellation, timeouts, query caching and graceful error states.
+- WMO weather-code icons for current, hourly and daily forecasts.
+- Forecast date/time display preserves the selected location's local forecast clock independently of the device timezone.
+- Hourly precipitation chart for the first 24 visible forecast hours.
+- Ensemble spread summary shows raw precipitation-frequency ranges and an across-system temperature envelope. It is not a calibrated confidence score.
+- Accuracy leaderboard uses Day 1 rows consistently; detailed rows show separate matched sample counts for temperature, precipitation, wind and snowfall.
+- DGM alerts are linked directly to the official live vigilance page. The official page requires its own JavaScript service, and no stable public data endpoint has been verified for automatic in-app import; the app therefore does not fabricate or reuse stale alerts.
+- Service worker caches only the app shell and same-origin static assets; live forecast APIs and third-party map tiles are not cached as if current.
 
-## Major-update workstreams
+## Remaining workstreams
 
-### 1. Weather data platform
-- Add a provider adapter layer so ECMWF, ICON and GFS can be compared without coupling UI components to one API.
-- Record model run time, provider, resolution, units and forecast-valid time separately.
-- Add provider health checks, request diagnostics and graceful fallback messaging.
-- Keep model forecasts distinct from observations and warnings.
+### 1. Official warning integration
+- Revisit automatic DGM ingestion only if a documented, stable public data endpoint or authorized feed becomes available.
+- Preserve issue time, valid period, hazard type, alert level, affected areas and source attribution.
+- Never present an expired bulletin as current.
 
-### 2. Real weather map
-- Replace illustrative legends with genuine gridded weather data.
-- Use a documented tile/vector/raster source with clear licensing and attribution.
-- Support temperature, precipitation, snowfall, wind and cloud fields with matching units and valid times.
-- Ensure the selected timeline hour actually changes the map layer.
+### 2. Full weather-map coverage
+- Add independently verified gridded overlays for temperature, wind, snowfall and cloud cover if reliable feeds and licensing permit.
+- Keep each overlay's valid time, units, source and opacity synchronized with the selected timeline.
+- Do not imply that point forecasts are map-wide raster analyses.
 
-### 3. Forecast experience
-- Add model comparison, hourly precipitation probability where available, gusts, pressure and visibility.
-- Add forecast charts, elevation-aware mountain location handling and clear forecast issue times.
-- Keep point forecasts and gridded map values visibly distinct.
+### 3. Geographic precision
+- Replace the coarse coverage outline with a vetted GeoJSON boundary appropriate to the app's declared geographic scope.
+- Document the chosen boundary source and treatment of disputed or special administrative areas.
+- Validate city presets and map-tap coverage against that geometry.
 
-### 4. Engineering quality
-- Add automated unit tests for unit conversions, time selection, input validation and API response parsing.
-- Add browser smoke tests for map startup, city search, forecast loading and mobile navigation.
-- Add a dependency lockfile and dependency update checks.
-- Add accessibility checks and performance budgets.
+### 4. Forecast provenance
+- Add model initialization/run timestamps only when the provider exposes them reliably. The current point-forecast response exposes forecast-valid times but not a dependable initialization timestamp.
+- Keep forecast values separate from observations, radar and official warnings.
 
-### 5. Product readiness
-- Add a clear About/Data Sources page with model/provider attribution.
-- Add privacy and offline behaviour notes.
-- Test mobile layouts, slow connections and unsupported map tile providers.
-- Keep the existing live deployment as rollback until the new version passes acceptance tests.
+### 5. Engineering verification
+- Run TypeScript type-check, production build, live API smoke tests and browser/mobile smoke tests before merging.
+- Add focused tests for timezone conversion, polygon containment, weather-code mapping, unit conversion and precipitation chart missing-data handling.
+- Keep dependency and API compatibility checks current.
 
-## Important current limitation
+## Important limitations
 
-The point forecast API is live, but the map's coloured weather shading is still illustrative. Do not describe it as a live radar or gridded forecast layer until a real map data source has been integrated and tested.
+- The DGM panel opens the official source; it does not claim to display a live in-app mirror.
+- Only precipitation currently has a verified weather raster. Other layer selections show point forecast values.
+- Geographic containment is approximate until a vetted boundary dataset is integrated.
+- Accuracy scores are based on ERA5 reanalysis grid comparisons, not independent Moroccan station observations.
+- Ensemble frequencies and spread are not locally calibrated probabilities.
+- The timeline is a forecast, not live radar.
