@@ -287,6 +287,49 @@ try {
   }, null, { timeout: 40000 });
   console.log("PASS six-model comparison panel renders with available model rows or graceful error state");
 
+  const historicalPanel = page.locator('[aria-label="Historical weather and climate archive"]');
+  await historicalPanel.scrollIntoViewIfNeeded();
+  await historicalPanel.getByRole("heading", { name: "Historical weather & climate archive" }).waitFor({ timeout: 15000 });
+  const archiveDates = await historicalPanel.locator('input[type="date"]').evaluateAll(nodes => nodes.map(node => ({ value: node.value, max: node.max })));
+  if (archiveDates.length !== 2 || archiveDates.some(date => !date.value || date.value > date.max)) {
+    throw new Error("Historical archive default dates exceed the dataset's available date range: " + JSON.stringify(archiveDates));
+  }
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="Historical weather and climate archive"]');
+    return !!panel && (panel.querySelector("tbody tr") || panel.querySelector('[role="alert"]'));
+  }, null, { timeout: 45000 });
+  const archiveRows = historicalPanel.locator("tbody tr");
+  const archiveAlert = (await historicalPanel.locator('[role="alert"]').first().textContent().catch(() => "")) ?? "";
+  if (await archiveRows.count() > 0) {
+    await historicalPanel.getByText("Total precipitation", { exact: true }).waitFor({ timeout: 10000 });
+    console.log("PASS historical climate archive returns daily records and period summaries");
+  } else if (!archiveAlert || archiveAlert.includes("Choose a valid range")) {
+    throw new Error("Historical archive did not return records or a valid provider error: " + archiveAlert);
+  } else {
+    console.log("PASS historical archive displays a graceful upstream error state");
+  }
+
+  const nationalPanel = page.locator('[aria-label="National Moroccan weather monitor"]');
+  await nationalPanel.scrollIntoViewIfNeeded();
+  await nationalPanel.getByRole("heading", { name: "Morocco-wide city conditions" }).waitFor({ timeout: 15000 });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="National Moroccan weather monitor"]');
+    return !!panel && (panel.querySelectorAll("tbody tr").length > 0 || panel.querySelector('[role="alert"]'));
+  }, null, { timeout: 45000 });
+  const nationalRows = nationalPanel.locator("tbody tr");
+  if (await nationalRows.count() > 0) {
+    if (await nationalRows.count() !== 40) throw new Error("National monitor did not render all 40 preset locations: " + await nationalRows.count());
+    await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("Imlil");
+    if (await nationalRows.count() !== 1) throw new Error("National city search did not isolate Imlil");
+    await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("");
+    console.log("PASS national monitor loads 40 locations and filters city search");
+  } else {
+    const nationalError = (await nationalPanel.locator('[role="alert"]').first().textContent()) ?? "";
+    if (!nationalError || /400|Bad Request/i.test(nationalError)) throw new Error("National monitor returned an invalid upstream request instead of usable data: " + nationalError);
+    console.log("PASS national monitor displays a graceful upstream error state");
+  }
+
+
 
   await page.waitForTimeout(2500);
   const successfulTiles = tileResponses.filter(item => item.status >= 200 && item.status < 300);
