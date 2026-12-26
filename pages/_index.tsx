@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
+import { omProtocol } from "@openmeteo/weather-map-layer";
+maplibregl.addProtocol("om", omProtocol);
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -96,6 +98,9 @@ const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1
 export default function HomePage() {
   const mapNode = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const [mapStyleLoaded, setMapStyleLoaded] = useState(false);
+  const [weatherValidTimes, setWeatherValidTimes] = useState<string[]>([]);
+  const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [locationStatus, setLocationStatus] = useState("Finding your location…");
@@ -223,6 +228,28 @@ export default function HomePage() {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
+        return response.json();
+      })
+      .then(data => {
+        if (Array.isArray(data.valid_times) && data.valid_times.length) {
+          setWeatherValidTimes(data.valid_times);
+          setWeatherMapStatus("ECMWF grid ready");
+        } else setWeatherMapStatus("ECMWF grid times unavailable");
+      })
+      .catch(error => {
+        if (error.name !== "AbortError") {
+          console.warn("Morocco WX weather-grid metadata unavailable:", error);
+          setWeatherMapStatus("Weather grid temporarily unavailable");
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (typeof navigator !== "undefined" && "geolocation" in navigator) requestLocation();
     else setLocationStatus("Choose a city");
   }, []);
@@ -252,6 +279,15 @@ export default function HomePage() {
     });
     map.on("load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
+      setMapStyleLoaded(true);
+    });
+    map.on("click", event => {
+      const { lng, lat } = event.lngLat;
+      if (lng < -17.5 || lng > 1.5 || lat < 20.5 || lat > 37.8) return;
+      setPlace({ name: "Map point", region: lat.toFixed(3) + "°N, " + Math.abs(lng).toFixed(3) + "°" + (lng < 0 ? "W" : "E"), coords: [lng, lat], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" });
+      setHour(0);
+      setSelectedDay(null);
+      setLocationStatus("Forecast for selected map coordinates");
     });
     mapRef.current = map;
     return () => {
@@ -263,11 +299,48 @@ export default function HomePage() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    setMapStyleLoaded(false);
     map.setStyle(mapStyles[baseMapStyle]);
     map.once("style.load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 250 });
+      setMapStyleLoaded(true);
     });
   }, [baseMapStyle]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const selectedTime = forecast?.hourly.time[selectedForecastIndex];
+    if (!map || !mapStyleLoaded || !weatherValidTimes.length || !selectedTime) return;
+    const targetTime = Date.parse(selectedTime);
+    let validIndex = 0;
+    let smallestGap = Number.POSITIVE_INFINITY;
+    weatherValidTimes.forEach((time, index) => {
+      const gap = Math.abs(Date.parse(time) - targetTime);
+      if (gap < smallestGap) { smallestGap = gap; validIndex = index; }
+    });
+    const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=precipitation&interpolation=linear";
+    const sourceId = "morocco-wx-precipitation";
+    const layerId = "morocco-wx-precipitation-layer";
+    try {
+      const existing = map.getSource(sourceId) as { setUrl?: (url: string) => void } | undefined;
+      if (existing?.setUrl) existing.setUrl(sourceUrl);
+      else if (!existing) {
+        map.addSource(sourceId, { type: "raster", url: sourceUrl, tileSize: 256 });
+        map.addLayer({
+          id: layerId,
+          type: "raster",
+          source: sourceId,
+          layout: { visibility: layer === "precipitation" ? "visible" : "none" },
+          paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 }
+        });
+      }
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", layer === "precipitation" ? "visible" : "none");
+      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · mm/h");
+    } catch (error) {
+      console.warn("Morocco WX precipitation layer error:", error);
+      setWeatherMapStatus("Precipitation layer unavailable");
+    }
+  }, [mapStyleLoaded, weatherValidTimes, forecast?.hourly.time, selectedForecastIndex, layer, baseMapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -304,6 +377,7 @@ export default function HomePage() {
 
         <div className={styles.mapArea}>
           <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
+          <div className={styles.weatherMapStamp} aria-live="polite">{layer === "precipitation" ? weatherMapStatus : "Select RAIN to show ECMWF precipitation"}</div>
           <div className={styles.baseMapSwitcher} role="group" aria-label="Choose map style">
             <button type="button" className={baseMapStyle === "topographic" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "topographic"} onClick={() => setBaseMapStyle("topographic")}>Topo</button>
             <button type="button" className={baseMapStyle === "satellite" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "satellite"} onClick={() => setBaseMapStyle("satellite")}>Satellite</button>
@@ -398,11 +472,11 @@ export default function HomePage() {
           <div className={styles.panelDivider}/>
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>Next 5 days</h2></div><span className={styles.smallMuted}>{forecast ? activeForecastModel.label : "NO DATA"}</span></div>
           <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{new Date(day.date).toLocaleDateString([], { weekday: "short" })}</strong><span className={styles.dayIcon}>{(day.snow ?? 0) > 0 ? <CloudSnow size={17}/> : (day.rain ?? 0) > 0 ? <CloudRain size={17}/> : <Sun size={17}/>}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm rain` : "Low precipitation"}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
-          <div className={styles.panelFootnote}><span className={styles.infoMark}>i</span><span>{forecast ? "Live point forecasts are from the selected global model via Open-Meteo. The map's coloured weather overlay is still illustrative, not a live gridded field." : `Waiting for ${activeForecastModel.label} data. No sample values are being presented as a real forecast.`}</span></div>
+          <div className={styles.panelFootnote}><span className={styles.infoMark}>i</span><span>{forecast ? "Live point forecasts are from the selected global model via Open-Meteo. The map precipitation overlay uses ECMWF IFS model grid data. It is a forecast, not live radar." : `Waiting for ${activeForecastModel.label} data. No sample values are being presented as a real forecast.`}</span></div>
         </aside>
       </section>
       {(settingsOpen || helpOpen) && <div className={styles.modalBackdrop} onMouseDown={e => { if (e.target === e.currentTarget) { setSettingsOpen(false); setHelpOpen(false); } }}><section className={styles.modalPanel} role="dialog" aria-modal="true" aria-label={settingsOpen ? "Weather settings" : "Help and guide"}><div className={styles.modalHeader}><div><span className={styles.panelEyebrow}>MOROCCO WX · {settingsOpen ? "PREFERENCES" : "QUICK GUIDE"}</span><h2>{settingsOpen ? "Settings" : "How it works"}</h2></div><Button variant="ghost" size="icon" onClick={() => { setSettingsOpen(false); setHelpOpen(false); }} aria-label="Close"><X size={18}/></Button></div>
-        {settingsOpen ? <div className={styles.settingsContent}><div className={styles.settingRow}><div><strong>Forecast model</strong><small>All options below have global coverage including Morocco</small></div><Select value={forecastModel} onValueChange={v => { setForecastModel(v as ForecastModel); setHour(0); setSelectedDay(null); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent>{forecastModels.map(model => <SelectItem key={model.id} value={model.id}>{model.label} · {model.resolution}</SelectItem>)}</SelectContent></Select></div><div className={styles.settingNote}>{activeForecastModel.description}. Model outputs can differ; compare forecasts rather than assuming one is always best.</div><div className={styles.settingRow}><div><strong>Temperature</strong><small>Choose how temperatures are displayed</small></div><Select value={temperatureUnit} onValueChange={v => setTemperatureUnit(v as "C" | "F")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="C">Celsius °C</SelectItem><SelectItem value="F">Fahrenheit °F</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Wind speed</strong><small>Measurement for wind readings</small></div><Select value={windUnit} onValueChange={v => setWindUnit(v as "kmh" | "mph" | "ms")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="kmh">km/h</SelectItem><SelectItem value="mph">mph</SelectItem><SelectItem value="ms">m/s</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Precipitation</strong><small>Rain amount units</small></div><Select value={rainUnit} onValueChange={v => setRainUnit(v as "mm" | "in")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="mm">Millimetres (mm)</SelectItem><SelectItem value="in">Inches (in)</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Clock format</strong><small>Local forecast time display</small></div><Select value={clockFormat} onValueChange={v => setClockFormat(v as "24" | "12")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24-hour</SelectItem><SelectItem value="12">12-hour</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Forecast timeline</strong><small>How many upcoming hours to explore</small></div><Select value={String(forecastHours)} onValueChange={v => { setForecastHours(Number(v) as 24 | 48); setHour(0); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24 hours</SelectItem><SelectItem value="48">48 hours</SelectItem></SelectContent></Select></div><Button variant="outline" className={styles.resetSettings} onClick={() => { setForecastModel("ecmwf_ifs_hres"); setTemperatureUnit("C"); setWindUnit("kmh"); setRainUnit("mm"); setClockFormat("24"); setForecastHours(48); setHour(0); setLayer("temperature"); }}>Reset all preferences</Button><div className={styles.settingNote}>Location access is requested by your browser. Your coordinates are sent to Open-Meteo to fetch the forecast and are not saved by Morocco WX; choose a city manually any time.</div></div> : <div className={styles.helpContent}><article><span>01</span><div><strong>Choose a Moroccan location</strong><p>Tap a labelled city marker or search for a town in the Location panel. The forecast panel updates to that location's coordinates.</p></div></article><article><span>02</span><div><strong>Explore the forecast timeline</strong><p>Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.</p></div></article><article><span>03</span><div><strong>Switch weather layers</strong><p>Temperature, rain, wind, snow and cloud controls change the measurement shown in the forecast panel. The legend is a scale guide, not a live map overlay.</p></div></article><article><span>04</span><div><strong>Change the map</strong><p>The geographic background comes from Esri World Topographic Map. Blue dots mark selectable Moroccan cities.</p></div></article><article><span>05</span><div><strong>Understand the data</strong><p>Point forecasts are fetched from the selected global model through Open-Meteo. Forecasts are model estimates, not guarantees. Continuous coloured weather shading and animated wind are not connected yet.</p></div></article><div className={styles.helpSource}>MODEL: {activeForecastModel.label} · POINT FORECAST DATA · MOROCCO FOCUS</div></div>}
+        {settingsOpen ? <div className={styles.settingsContent}><div className={styles.settingRow}><div><strong>Forecast model</strong><small>All options below have global coverage including Morocco</small></div><Select value={forecastModel} onValueChange={v => { setForecastModel(v as ForecastModel); setHour(0); setSelectedDay(null); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent>{forecastModels.map(model => <SelectItem key={model.id} value={model.id}>{model.label} · {model.resolution}</SelectItem>)}</SelectContent></Select></div><div className={styles.settingNote}>{activeForecastModel.description}. Model outputs can differ; compare forecasts rather than assuming one is always best.</div><div className={styles.settingRow}><div><strong>Temperature</strong><small>Choose how temperatures are displayed</small></div><Select value={temperatureUnit} onValueChange={v => setTemperatureUnit(v as "C" | "F")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="C">Celsius °C</SelectItem><SelectItem value="F">Fahrenheit °F</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Wind speed</strong><small>Measurement for wind readings</small></div><Select value={windUnit} onValueChange={v => setWindUnit(v as "kmh" | "mph" | "ms")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="kmh">km/h</SelectItem><SelectItem value="mph">mph</SelectItem><SelectItem value="ms">m/s</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Precipitation</strong><small>Rain amount units</small></div><Select value={rainUnit} onValueChange={v => setRainUnit(v as "mm" | "in")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="mm">Millimetres (mm)</SelectItem><SelectItem value="in">Inches (in)</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Clock format</strong><small>Local forecast time display</small></div><Select value={clockFormat} onValueChange={v => setClockFormat(v as "24" | "12")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24-hour</SelectItem><SelectItem value="12">12-hour</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Forecast timeline</strong><small>How many upcoming hours to explore</small></div><Select value={String(forecastHours)} onValueChange={v => { setForecastHours(Number(v) as 24 | 48); setHour(0); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24 hours</SelectItem><SelectItem value="48">48 hours</SelectItem></SelectContent></Select></div><Button variant="outline" className={styles.resetSettings} onClick={() => { setForecastModel("ecmwf_ifs_hres"); setTemperatureUnit("C"); setWindUnit("kmh"); setRainUnit("mm"); setClockFormat("24"); setForecastHours(48); setHour(0); setLayer("temperature"); }}>Reset all preferences</Button><div className={styles.settingNote}>Location access is requested by your browser. Your coordinates are sent to Open-Meteo to fetch the forecast and are not saved by Morocco WX; choose a city manually any time.</div></div> : <div className={styles.helpContent}><article><span>01</span><div><strong>Choose a Moroccan location</strong><p>Tap a labelled city marker or search for a town in the Location panel. The forecast panel updates to that location's coordinates.</p></div></article><article><span>02</span><div><strong>Explore the forecast timeline</strong><p>Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.</p></div></article><article><span>03</span><div><strong>Switch weather layers</strong><p>Temperature, rain, wind, snow and cloud controls change the measurement shown in the forecast panel. The legend is a scale guide, not a live map overlay.</p></div></article><article><span>04</span><div><strong>Change the map</strong><p>The geographic background can switch between topographic, satellite and street maps. Tap anywhere in Morocco to load a point forecast.</p></div></article><article><span>05</span><div><strong>Understand the data</strong><p>Point forecasts are fetched from the selected global model through Open-Meteo. Forecasts are model estimates, not guarantees. The Rain layer displays ECMWF IFS precipitation grid shading. The hourly timeline changes the forecast map time; it is not live radar.</p></div></article><div className={styles.helpSource}>MODEL: {activeForecastModel.label} · POINT FORECAST DATA · MOROCCO FOCUS</div></div>}
       </section></div>}
       <footer className={styles.footer}><span>© MOROCCO WX</span><span>MAP TILES © ESRI · MAP DATA ATTRIBUTION IN MAP</span><span>{activeForecastModel.label} · LIVE POINT FORECASTS · OPEN-METEO</span></footer>
     </main>

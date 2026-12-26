@@ -19,7 +19,8 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "superjson": "2.2.2",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@openmeteo/weather-map-layer": "0.4.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

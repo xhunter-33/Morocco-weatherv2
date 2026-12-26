@@ -94,3 +94,5 @@
 .ensembleMessage{font-size:10px;color:#a5bac4;line-height:1.5;margin:8px 0}
 .ensembleFootnote{font-size:8px;line-height:1.55;color:#8fa6b1;margin:10px 1px 0}
 @media(max-width:680px){.ensemblePanel{padding:12px}.ensembleStats{gap:7px}.ensembleStats strong{font-size:11px}}
+
+.weatherMapStamp{position:absolute;z-index:3;top:17px;right:18px;max-width:calc(100% - 36px);padding:8px 11px;border:1px solid #355064;border-radius:7px;background:#0b1b28ed;color:#bcd1dd;font:9px var(--font-family-monospace);letter-spacing:.04em;box-shadow:0 4px 16px #0005;text-align:right;pointer-events:none}
