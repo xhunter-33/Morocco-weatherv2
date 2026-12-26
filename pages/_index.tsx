@@ -24,6 +24,8 @@ const ModelComparison = React.lazy(() => import("../components/ModelComparison")
 const AirQualityPanel = React.lazy(() => import("../components/AirQualityPanel"));
 const AdvancedOutlook = React.lazy(() => import("../components/AdvancedOutlook"));
 const UpperAirPanel = React.lazy(() => import("../components/UpperAirPanel"));
+const HistoricalClimatePanel = React.lazy(() => import("../components/HistoricalClimatePanel"));
+const NationalWeatherPanel = React.lazy(() => import("../components/NationalWeatherPanel"));
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
 type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
@@ -842,6 +844,8 @@ export default function HomePage() {
           />
           </React.Suspense>
 
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading historical climate centre…</section>}><HistoricalClimatePanel latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading national weather monitor…</section>}><NationalWeatherPanel locations={moroccoLocations.map(item => ({ name: item.name, region: item.region, latitude: item.coords[1], longitude: item.coords[0] }))} /></React.Suspense>
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Morocco official observation network">
