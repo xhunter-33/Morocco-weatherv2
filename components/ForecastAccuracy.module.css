@@ -25,9 +25,9 @@
 .table td{padding:8px 6px;border-top:1px solid #293f4b;color:#d8e5e9;font:9px var(--font-family-monospace);white-space:nowrap}
 .table td:first-child,.table th:first-child{text-align:left}
 .table td:first-child{font-family:inherit}
-.table td:first-child strong,.table td:first-child small{display:block}
+.table td:first-child strong,.table td:first-child small,.table td small{display:block}
 .table td:first-child strong{font-size:8px;color:#dceaf0}
-.table td:first-child small{margin-top:3px;font-size:7px;color:#8fa8b4}
+.table td:first-child small,.table td small{margin-top:3px;font-size:7px;color:#8fa8b4}
 .footnote{margin:9px 1px 0;color:#8fa7b2;font-size:8px;line-height:1.55}
 .refreshButton{width:auto;margin-top:9px;padding:7px 9px;border-color:#365663;background:#182f3b;color:#a9d9d8;font-size:9px}
 .refreshButton:disabled{opacity:.55;cursor:wait}
