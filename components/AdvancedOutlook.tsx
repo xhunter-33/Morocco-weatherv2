@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 type Point = { latitude: number; longitude: number; name: string; elevation?: number | null };
@@ -30,7 +31,7 @@ function urlFor(base: string, point: Point, params: Record<string, string>) {
 function useData(key: string, url: string, enabled = true) {
   return useQuery({ queryKey: ["morocco-wx-intelligence", key, url], queryFn: ({ signal }) => readApi(url, signal), enabled, staleTime: 30 * 60 * 1000, gcTime: 2 * 60 * 60 * 1000, retry: 1, refetchOnWindowFocus: false });
 }
-const panelStyle: React.CSSProperties = { border: "1px solid #263d4d", borderRadius: 10, padding: 13, background: "#0e1e2b", marginTop: 12, color: "#dce9f1" };
+const panelStyle: CSSProperties = { border: "1px solid #263d4d", borderRadius: 10, padding: 13, background: "#0e1e2b", marginTop: 12, color: "#dce9f1" };
 const gridStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: 8, marginTop: 10 };
 const tileStyle: React.CSSProperties = { background: "#142838", borderRadius: 7, padding: 9, minWidth: 0 };
 const labelStyle: React.CSSProperties = { display: "block", fontSize: 10, color: "#8ea6b7", marginBottom: 5 };
@@ -53,30 +54,42 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
   point: Point; cape?: number | null; cin?: number | null; liftedIndex?: number | null;
   freezingLevel?: number | null; rain?: number | null; gust?: number | null;
 }) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node || enabled) return;
+    if (typeof IntersectionObserver === "undefined") { setEnabled(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setEnabled(true); observer.disconnect(); }
+    }, { rootMargin: "300px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [enabled]);
   const landUrl = urlFor("https://api.open-meteo.com/v1/forecast", point, {
     hourly: "shortwave_radiation,direct_radiation,diffuse_radiation,soil_moisture_0_to_7cm,soil_moisture_7_to_28cm,et0_fao_evapotranspiration",
     forecast_days: "3", timezone: "auto",
   });
-  const land = useData("land-solar-soil", landUrl);
+  const land = useData("land-solar-soil", landUrl, enabled);
   const marineUrl = urlFor("https://marine-api.open-meteo.com/v1/marine", point, {
     hourly: "wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,sea_surface_temperature",
     forecast_days: "3", timezone: "auto", cell_selection: "sea",
   });
-  const marine = useData("marine", marineUrl);
+  const marine = useData("marine", marineUrl, enabled);
   const floodUrl = urlFor("https://flood-api.open-meteo.com/v1/flood", point, {
     daily: "river_discharge,river_discharge_mean,river_discharge_p25,river_discharge_p75,river_discharge_max",
     forecast_days: "7", timezone: "auto",
   });
-  const flood = useData("flood", floodUrl);
+  const flood = useData("flood", floodUrl, enabled);
   const seasonalUrl = urlFor("https://seasonal-api.open-meteo.com/v1/seasonal", point, {
     daily: "temperature_2m_mean,precipitation_sum", forecast_days: "46", timezone: "auto",
   });
-  const seasonal = useData("seasonal", seasonalUrl);
+  const seasonal = useData("seasonal", seasonalUrl, enabled);
   const historyUrl = urlFor("https://previous-runs-api.open-meteo.com/v1/forecast", point, {
     hourly: "temperature_2m_previous_day1,precipitation_previous_day1,wind_speed_10m_previous_day1",
     models: "ecmwf_ifs_hres", past_days: "7", forecast_days: "1", timezone: "auto",
   });
-  const history = useData("previous-runs", historyUrl);
+  const history = useData("previous-runs", historyUrl, enabled);
 
   const landSummary = useMemo(() => ({
     solar: firstFinite(land.data?.hourly, "shortwave_radiation"),
@@ -103,8 +116,9 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
   const validHistory = historyTime.filter((_, i) => historyTemp[i] != null || historyRain[i] != null || historyWind[i] != null).length;
   const stormSignal = cape == null ? "Unavailable" : cape >= 1000 && (cin == null || cin > -100) ? "Elevated convective energy" : cape >= 400 ? "Some convective energy" : "Limited convective energy";
 
-  return <section aria-label="Advanced Morocco weather intelligence" style={{ marginTop: 16 }}>
+  return <section ref={sectionRef} aria-label="Advanced Morocco weather intelligence" style={{ marginTop: 16 }}>
     <div style={{ margin: "5px 0 10px" }}><span style={statusStyle}>MOROCCO WX · ADVANCED INTELLIGENCE</span><h2 style={{ fontSize: 15, margin: "4px 0", color: "#e5f1f7" }}>Specialist forecast centers</h2><p style={noteStyle}>Additional global model products for the selected coordinate. Each source can fail independently; unavailable data is never replaced with invented values.</p></div>
+    {!enabled && <p style={noteStyle}>Specialist datasets load only when this section approaches the screen, keeping the initial map and forecast fast.</p> }
 
     <section style={panelStyle} aria-label="Soil moisture and solar radiation">
       <div style={titleStyle}><span>Solar & land-surface center</span><span style={statusStyle}>OPEN-METEO MODEL</span></div>
