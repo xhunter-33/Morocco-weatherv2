@@ -20,6 +20,7 @@ import AdvancedOutlook from "../components/AdvancedOutlook";
 import UpperAirPanel from "../components/UpperAirPanel";
 import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
+import { isPointInGeoJsonBoundary, isWithinApproximateMoroccoCoverage } from "../helpers/moroccoCoverage";
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
 type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
@@ -102,27 +103,11 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
 ];
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-17.2, 21.0], [-1.0, 36.0]];
 // Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
-const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
-  [-17.2, 21.0], [-17.2, 23.3], [-17.2, 24.2], [-16.5, 26.0],
-  [-13.4, 27.2], [-12.0, 28.0], [-11.0, 29.0], [-10.2, 29.5],
-  [-10.0, 30.5], [-10.0, 31.5], [-9.5, 32.3], [-8.7, 33.25],
-  [-7.8, 33.6], [-7.0, 34.05], [-6.2, 35.5], [-5.95, 35.8],
-  [-5.3, 36.0], [-4.8, 35.2], [-4.0, 35.35], [-3.0, 35.4],
-  [-2.0, 35.3], [-1.0, 34.8], [-1.0, 32.0], [-2.4, 30.0],
-  [-3.8, 28.0], [-5.5, 26.0], [-8.0, 24.0], [-10.5, 22.0],
-  [-13.0, 21.0], [-17.2, 21.0],
-];
-function isWithinMoroccoCoverage(longitude: number, latitude: number): boolean {
-  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false;
-  let inside = false;
-  for (let i = 0, j = MOROCCO_COVERAGE_POLYGON.length - 1; i < MOROCCO_COVERAGE_POLYGON.length; j = i++) {
-    const [xi, yi] = MOROCCO_COVERAGE_POLYGON[i];
-    const [xj, yj] = MOROCCO_COVERAGE_POLYGON[j];
-    const crosses = (yi > latitude) !== (yj > latitude) &&
-      longitude < ((xj - xi) * (latitude - yi)) / ((yj - yi) || Number.EPSILON) + xi;
-    if (crosses) inside = !inside;
-  }
-  return inside;
+function isWithinMoroccoCoverage(longitude: number, latitude: number, boundaryData?: unknown): boolean {
+  const authoritativeGeometryResult = isPointInGeoJsonBoundary(boundaryData, longitude, latitude);
+  // Prefer the loaded administrative polygons. Use the coarse coverage outline
+  // only while the external boundary source is unavailable or malformed.
+  return authoritativeGeometryResult ?? isWithinApproximateMoroccoCoverage(longitude, latitude);
 }
 function readPreference(key: string): string | null {
   try {
@@ -425,7 +410,7 @@ export default function HomePage() {
       position => {
         const latitude = position.coords.latitude;
         const longitude = position.coords.longitude;
-        if (!isWithinMoroccoCoverage(longitude, latitude)) {
+        if (!isWithinMoroccoCoverage(longitude, latitude, regionBoundaryData)) {
           setLocationStatus("Outside supported Morocco coverage");
           setLocationError("Your device location is outside this app's approximate Morocco coverage area. Choose a supported Moroccan city instead.");
           return;
@@ -542,7 +527,7 @@ export default function HomePage() {
     });
     map.on("click", event => {
       const { lng, lat } = event.lngLat;
-      if (!isWithinMoroccoCoverage(lng, lat)) {
+      if (!isWithinMoroccoCoverage(lng, lat, regionBoundaryData)) {
         setLocationError("That point is outside the approximate Morocco coverage area. Tap on land within the supported region.");
         setLocationStatus("Choose a point inside Morocco");
         return;
