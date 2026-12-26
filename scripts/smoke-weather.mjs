@@ -98,6 +98,11 @@ if (process.exitCode) {
 const ensembleModels = [
   { id: "ecmwf_ifs025_ensemble", label: "ECMWF IFS ENS" },
   { id: "ecmwf_aifs025_ensemble", label: "ECMWF AIFS ENS" },
+  { id: "dwd_icon_global_eps", label: "DWD ICON EPS Global" },
+  { id: "ncep_gefs025", label: "NOAA GEFS 0.25°" },
+  { id: "ncep_aigefs025", label: "NOAA AI GEFS" },
+  { id: "cmc_gem_geps", label: "Canadian GEM GEPS" },
+  { id: "ukmo_global_ensemble_20km", label: "UK Met Office Global ENS" },
 ];
 
 async function testEnsemble(model) {
@@ -143,4 +148,4 @@ for (const model of ensembleModels) {
   }
 }
 if (process.exitCode) console.error("One or more live deterministic or ensemble API checks failed.");
-else console.log("All deterministic and ECMWF ensemble API smoke tests passed.");
+else console.log("All deterministic and seven global ensemble API smoke tests passed.");

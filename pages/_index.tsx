@@ -347,8 +347,8 @@ export default function HomePage() {
           <section className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>Ensemble outlook</strong><span>PROBABILISTIC GUIDANCE</span></div>
             <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${new Date(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
-            {ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading ECMWF ensemble members…</p>}
-            {ensembleQuery.isError && !ensembleRows.length && <p className={styles.ensembleMessage}>Ensemble guidance is temporarily unavailable. The main forecast remains available.</p>}
+            {ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
+            {ensembleQuery.isError && !ensembleRows.length && <p className={styles.ensembleMessage}>Ensemble feeds are temporarily unavailable. The main forecast remains available.</p>}
             {!ensembleQuery.isLoading && !ensembleRows.length && !ensembleQuery.isError && <p className={styles.ensembleMessage}>No matching ensemble time is available for this hour.</p>}
             <div className={styles.ensembleModels}>
               {ensembleRows.map(model => {

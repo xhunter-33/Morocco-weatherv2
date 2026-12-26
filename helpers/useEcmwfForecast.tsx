@@ -26,6 +26,11 @@ export type EnsembleForecast = {
 const ensembleModels = [
   { id: "ecmwf_ifs025_ensemble", label: "ECMWF IFS ENS" },
   { id: "ecmwf_aifs025_ensemble", label: "ECMWF AIFS ENS" },
+  { id: "dwd_icon_global_eps", label: "DWD ICON EPS Global" },
+  { id: "ncep_gefs025", label: "NOAA GEFS 0.25°" },
+  { id: "ncep_aigefs025", label: "NOAA AI GEFS" },
+  { id: "cmc_gem_geps", label: "Canadian GEM GEPS" },
+  { id: "ukmo_global_ensemble_20km", label: "UK Met Office Global ENS" },
 ] as const;
 
 async function fetchEnsembleModel(
