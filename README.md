@@ -19,10 +19,12 @@ npm install
 npm run dev
 ```
 
-Before publishing, run both quality gates:
+Before publishing, run all quality gates:
 
 ```bash
 npm run typecheck
+npm run test:geo
+npm run test:specialist-api
 npm run build
 ```
 
@@ -46,7 +48,7 @@ A diagnostic that is unavailable for a model is normalized to a null time series
 
 ## Current known limitation
 
-The five weather-map selections now use ECMWF IFS gridded overlays when the current run metadata publishes the requested variable and a matching valid time; unavailable fields are clearly reported instead of silently substituting point data. Regional outlines are loaded from the Morocco administrative-boundary dataset maintained by zkousama/morocco-communes (HCP geographic codes with OpenStreetMap-derived geometry; ODbL attribution applies). The point-in-Morocco guard is still a coarse outline and is not yet validated against those region polygons. Official DGM vigilance remains linked directly because no authorized, stable machine-readable alert feed has been verified. The app also shows DGM-published observation-network totals, but does not claim to display live station measurements. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
+The five weather-map selections now use ECMWF IFS gridded overlays when the current run metadata publishes the requested variable and a matching valid time; unavailable fields are clearly reported instead of silently substituting point data. Regional outlines are loaded from the Morocco administrative-boundary dataset maintained by zkousama/morocco-communes (HCP geographic codes with OpenStreetMap-derived geometry; ODbL attribution applies). Official DGM vigilance remains linked directly because no authorized, stable machine-readable alert feed has been verified. The app also shows DGM-published observation-network totals, but does not claim to display live station measurements. When the administrative GeoJSON is available and valid, map taps and device coordinates are checked against its Polygon and MultiPolygon geometries (including interior holes); the coarse coverage outline is retained only as a fallback if that boundary source is unavailable or unusable. This improves geographic consistency but does not establish legal sovereignty or official service coverage. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
 
 ## Languages
 

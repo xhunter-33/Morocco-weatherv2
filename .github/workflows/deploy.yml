@@ -30,6 +30,10 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check application
         run: npm run typecheck
+      - name: Run geographic boundary regression tests
+        run: npm run test:geo
+      - name: Verify specialist weather API contracts
+        run: npm run test:specialist-api
       - name: Build website
         run: npm run build
       - name: Upload Pages artifact

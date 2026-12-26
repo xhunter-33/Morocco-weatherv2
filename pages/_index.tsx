@@ -13,13 +13,17 @@ import { Activity, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, Clo
 import { useEcmwfForecast, useEnsembleForecast, useSupplementalDiagnostics } from "../helpers/useEcmwfForecast";
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
-import ForecastAccuracy from "../components/ForecastAccuracy";
-import ModelComparison from "../components/ModelComparison";
-import AirQualityPanel from "../components/AirQualityPanel";
-import AdvancedOutlook from "../components/AdvancedOutlook";
-import UpperAirPanel from "../components/UpperAirPanel";
 import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
+import { isPointInGeoJsonBoundary, isWithinApproximateMoroccoCoverage } from "../helpers/moroccoCoverage";
+
+// Keep specialist intelligence panels out of the initial map bundle. Each panel
+// loads on demand when React reaches its section, reducing first-render JS work.
+const ForecastAccuracy = React.lazy(() => import("../components/ForecastAccuracy"));
+const ModelComparison = React.lazy(() => import("../components/ModelComparison"));
+const AirQualityPanel = React.lazy(() => import("../components/AirQualityPanel"));
+const AdvancedOutlook = React.lazy(() => import("../components/AdvancedOutlook"));
+const UpperAirPanel = React.lazy(() => import("../components/UpperAirPanel"));
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
 type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
@@ -102,27 +106,11 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
 ];
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-17.2, 21.0], [-1.0, 36.0]];
 // Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
-const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
-  [-17.2, 21.0], [-17.2, 23.3], [-17.2, 24.2], [-16.5, 26.0],
-  [-13.4, 27.2], [-12.0, 28.0], [-11.0, 29.0], [-10.2, 29.5],
-  [-10.0, 30.5], [-10.0, 31.5], [-9.5, 32.3], [-8.7, 33.25],
-  [-7.8, 33.6], [-7.0, 34.05], [-6.2, 35.5], [-5.95, 35.8],
-  [-5.3, 36.0], [-4.8, 35.2], [-4.0, 35.35], [-3.0, 35.4],
-  [-2.0, 35.3], [-1.0, 34.8], [-1.0, 32.0], [-2.4, 30.0],
-  [-3.8, 28.0], [-5.5, 26.0], [-8.0, 24.0], [-10.5, 22.0],
-  [-13.0, 21.0], [-17.2, 21.0],
-];
-function isWithinMoroccoCoverage(longitude: number, latitude: number): boolean {
-  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false;
-  let inside = false;
-  for (let i = 0, j = MOROCCO_COVERAGE_POLYGON.length - 1; i < MOROCCO_COVERAGE_POLYGON.length; j = i++) {
-    const [xi, yi] = MOROCCO_COVERAGE_POLYGON[i];
-    const [xj, yj] = MOROCCO_COVERAGE_POLYGON[j];
-    const crosses = (yi > latitude) !== (yj > latitude) &&
-      longitude < ((xj - xi) * (latitude - yi)) / ((yj - yi) || Number.EPSILON) + xi;
-    if (crosses) inside = !inside;
-  }
-  return inside;
+function isWithinMoroccoCoverage(longitude: number, latitude: number, boundaryData?: unknown): boolean {
+  const authoritativeGeometryResult = isPointInGeoJsonBoundary(boundaryData, longitude, latitude);
+  // Prefer the loaded administrative polygons. Use the coarse coverage outline
+  // only while the external boundary source is unavailable or malformed.
+  return authoritativeGeometryResult ?? isWithinApproximateMoroccoCoverage(longitude, latitude);
 }
 function readPreference(key: string): string | null {
   try {
@@ -182,6 +170,7 @@ export default function HomePage() {
   const [weatherGridVariables, setWeatherGridVariables] = useState<string[]>([]);
   const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
   const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
+  const regionBoundaryDataRef = useRef<unknown>(null);
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [locationStatus, setLocationStatus] = useState("Choose a city or use your location");
@@ -425,7 +414,7 @@ export default function HomePage() {
       position => {
         const latitude = position.coords.latitude;
         const longitude = position.coords.longitude;
-        if (!isWithinMoroccoCoverage(longitude, latitude)) {
+        if (!isWithinMoroccoCoverage(longitude, latitude, regionBoundaryData)) {
           setLocationStatus("Outside supported Morocco coverage");
           setLocationError("Your device location is outside this app's approximate Morocco coverage area. Choose a supported Moroccan city instead.");
           return;
@@ -505,7 +494,10 @@ export default function HomePage() {
       if (!response.ok) throw new Error("Administrative boundary source returned " + response.status);
       return response.json();
     }).then(data => {
-      if (data?.type === "FeatureCollection" && Array.isArray(data.features)) setRegionBoundaryData(data);
+      if (data?.type === "FeatureCollection" && Array.isArray(data.features)) {
+        regionBoundaryDataRef.current = data;
+        setRegionBoundaryData(data);
+      }
       else throw new Error("Administrative boundary source returned invalid GeoJSON");
     }).catch(error => {
       if (error.name !== "AbortError") console.warn("Morocco WX region boundaries unavailable:", error);
@@ -542,7 +534,7 @@ export default function HomePage() {
     });
     map.on("click", event => {
       const { lng, lat } = event.lngLat;
-      if (!isWithinMoroccoCoverage(lng, lat)) {
+      if (!isWithinMoroccoCoverage(lng, lat, regionBoundaryDataRef.current)) {
         setLocationError("That point is outside the approximate Morocco coverage area. Tap on land within the supported region.");
         setLocationStatus("Choose a point inside Morocco");
         return;
@@ -791,7 +783,7 @@ export default function HomePage() {
             </div>
             <p>Point guidance for this selected location and hour. Elevation uses the provider's terrain model; snow probabilities are raw ensemble frequencies, not calibrated local probabilities. This is not a trail, avalanche or route-safety assessment.</p>
           </section>}
-          <UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading upper-air analysis…</section>}><UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} /></React.Suspense>
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>{t("Ensemble outlook")}</strong><span>{t("PROBABILISTIC GUIDANCE")}</span></div>
             <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${forecastLocalDate(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
@@ -832,9 +824,10 @@ export default function HomePage() {
             </div>
             <p className={styles.ensembleFootnote}>Percentages are raw member frequencies, not locally calibrated probabilities. Accumulation probabilities use complete 24- or 72-hour member windows from the selected forecast hour; incomplete windows are omitted. P10–P90 shows the central 80% range. Source: Open-Meteo ensemble data.</p>
           </section>
-          <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
-          <ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
-          <AirQualityPanel key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} />
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading forecast verification…</section>}><ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading model comparison…</section>}><ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading air-quality guidance…</section>}><AirQualityPanel key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading advanced weather intelligence…</section>}>
           <AdvancedOutlook
             key={`advanced-${place.coords[1]}-${place.coords[0]}`}
             point={{ latitude: place.coords[1], longitude: place.coords[0], name: place.name, elevation: forecast?.elevation }}
@@ -847,6 +840,8 @@ export default function HomePage() {
             rain={selectedRain}
             gust={selectedGust}
           />
+          </React.Suspense>
+
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Morocco official observation network">
