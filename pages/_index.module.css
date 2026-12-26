@@ -96,3 +96,118 @@
 @media(max-width:680px){.ensemblePanel{padding:12px}.ensembleStats{gap:7px}.ensembleStats strong{font-size:11px}}
 
 .weatherMapStamp{position:absolute;z-index:3;top:17px;right:18px;max-width:calc(100% - 36px);padding:8px 11px;border:1px solid #355064;border-radius:7px;background:#0b1b28ed;color:#bcd1dd;font:9px var(--font-family-monospace);letter-spacing:.04em;box-shadow:0 4px 16px #0005;text-align:right;pointer-events:none}
+
+
+/* Morocco WX visual refresh — calmer contrast, clearer hierarchy, responsive panels */
+.appShell{--bg:#101a24;--surface:#172431;--surface-2:#1c2b39;--surface-3:#223444;--line:#304454;--text:#e8f0f5;--muted:#a1b2bf;--accent:#69c8c2;--accent-soft:#1d4144;--gold:#d8bd83;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;overflow-x:hidden}
+.topbar{height:70px;padding:0 clamp(14px,2vw,30px);background:#14212c;border-color:#2b3d4b;box-shadow:0 4px 18px #0002}
+.brandMark{border-radius:12px;background:#1b3a3c;border-color:#376768;color:#8ed9d1}
+.brandName{letter-spacing:.08em;font-size:16px}.brandSub{font-size:9px;letter-spacing:.14em;color:#9aabb7}
+.modelStatus{background:#1a2c38;border-color:#3b5360;color:#c5d2db;padding:8px 13px}
+.liveDot{background:#7dc8a5;box-shadow:0 0 8px #7dc8a555}.modelResolution{color:#91d5cd}
+.topMeta{color:#9aabb7}.topMeta strong{color:#9ed5c9}
+.workspace{grid-template-columns:clamp(220px,19vw,276px) minmax(0,1fr) clamp(320px,28vw,390px);gap:0}
+.sidebar,.detailPanel{background:#14212c;border-color:#2b3d4b}
+.sidebar{padding:22px 17px 16px}.detailPanel{padding:22px 19px 20px;scrollbar-width:thin;scrollbar-color:#405564 transparent}
+.sideHeading,.sectionLabel,.panelEyebrow,.mapEyebrow{color:#9aabb7}
+.countryTag{background:#203b3c;color:#a2d9d0;border-radius:6px}
+.searchWrap{height:43px;background:#1b2b38;border-color:#3a4e5d;border-radius:10px;padding:0 12px}
+.searchWrap input{font-size:12px!important}
+.searchResults{background:#1d2e3c;border-color:#405564;border-radius:11px}
+.searchResult{border-color:#344958;padding:12px}.searchResult:hover{background:#29404d}
+.selectedPlace{padding:18px 2px 15px}.placePin{background:#203c3e;color:#9ad8d1;border-radius:10px}
+.placeInfo strong{font-size:14px}.placeInfo span{font-size:10px;color:#a1b2bf}
+.sideDivider,.panelDivider{background:#2b3d4b;margin:5px 0 17px}
+.layerList{gap:5px}.layerButton{padding:11px 12px;border-radius:9px;font-size:12px;color:#c0ccd5}
+.layerButton:hover{background:#1d303c}.layerActive{background:#203d3e;border-color:#426c68;color:#b0e2d9}
+.activeBar{background:#82cfc3}.layerUnit{color:#9aaeba}
+.modelCard{background:#192a37;border-color:#354b59;border-radius:11px;padding:13px}
+.modelRow{font-size:10px;color:#a7b7c2}.modelRow strong{font-size:10px;color:#e3edf2}.modelNote{border-color:#354958;color:#9eafbb;font-size:10px}
+.sidebarFooter{color:#899eac}
+.mapArea{background:#1b2a35;min-height:560px}
+.mapCanvas{background:#1b2a35}
+.mapCanvas :global(.maplibregl-ctrl-group){background:#172834;border-color:#425663;border-radius:10px;overflow:hidden}
+.mapCanvas :global(.maplibregl-ctrl-group button){filter:invert(.78);width:34px;height:34px}
+.mapCanvas :global(.maplibregl-ctrl-attrib){background:#172834e8;color:#d0dbe2;border-radius:6px}
+.mapCanvas :global(.maplibregl-ctrl-attrib a){color:#9edbd2}
+.baseMapSwitcher{top:82px;left:18px;padding:5px;background:#172834ed;border-color:#425663;border-radius:11px}
+.baseMapSwitcher button{padding:8px 11px;border-radius:7px;color:#bdcbd4;font-size:10px}
+.baseMapSwitcher button:hover{background:#2a414e}
+.baseMapSwitcher .baseMapActive{background:#35615e;color:#f0faf8}
+.weatherMapStamp,.mapTitle,.mapControlGroup,.mapCoordinates,.mapLegend{background:#172834ed;border-color:#425663;border-radius:11px;box-shadow:0 6px 22px #0003}
+.weatherMapStamp{color:#b7d8d4;font-size:9px}
+.mapTitle{padding:12px 14px}.mapTitle strong{font-size:14px}
+.mapControlGroup{padding:9px 11px}.layerSelect{background:#223846!important;border-color:#4a626e!important;color:#e7eff3!important}
+.mapCoordinates{color:#c8d6de}.coordDot{background:#85d0c6;box-shadow:0 0 8px #85d0c655}
+.mapLegend{width:190px;padding:12px 13px}.legendTitle{color:#e0eaf0}.legendTicks{color:#a9bac5}
+.mapVignette{background:linear-gradient(180deg,rgba(11,22,31,.55),transparent 20%,transparent 78%,rgba(11,22,31,.24))}
+.weatherMapStamp{top:16px;right:18px}
+.detailPanel{display:flex;flex-direction:column;gap:0}
+.panelHeader{margin-bottom:15px}.panelHeader h1{font-size:25px;letter-spacing:-.035em;color:#f0f5f7}
+.panelHeader p{color:#a6b6c0;font-size:11px}
+.weatherGlyph{width:46px;height:46px;border-radius:14px;background:#283a3b;border-color:#496665;color:#c9d9a8}
+.currentReading{padding:16px;border:1px solid #3a515d;border-radius:13px;background:linear-gradient(135deg,#20343f,#1a2b37);margin-bottom:14px}
+.readingMain span{color:#a5bac4;font-size:9px}.readingMain strong{font-size:35px;color:#f3f7f8}
+.readingMain small{color:#a8bac4}.readingMetrics div{color:#a5c5c3;font-size:10px}.readingMetrics strong{color:#e6eff2}
+.forecastExplorer{order:1;background:#192a36;border:1px solid #354b59;border-radius:13px;padding:15px;margin:0 0 15px}
+.forecastExplorer .forecastHead h2{font-size:16px;color:#edf4f6}
+.forecastExplorer .forecastHead{margin-bottom:12px}
+.demoPill{color:#b7e2d8;background:#24403f;border-color:#416966}
+.forecastDate{color:#9eafba;font-size:9px}
+.hourStrip{gap:6px}.hourCell{background:#1d303c;border-color:#3a505d;border-radius:9px;padding:9px 3px;color:#b2c0c9}
+.hourCell svg{color:#d6c28d}.hourCell strong{color:#eff4f6;font-size:12px}
+.hourSelected{background:#294b4a;border-color:#6a9f96;box-shadow:inset 0 0 0 1px #477a72}
+.hourSelected strong{color:#c5eee5}
+.timelineLabel{color:#a6b7c1}.timelineLabel strong{color:#a4ded4}
+.timelineTrack:before{background:#405561}.timelinePoint{background:#1d303b;border-color:#718592}.timelinePassed{background:#6dc4b7;border-color:#6dc4b7}
+.timeReadings{background:#1d303b;border-color:#3b515e;border-radius:10px;padding:11px}
+.timeReadings span{color:#b1c0c9}.timeReadings svg{color:#9ad8ce}.timeReadings strong{color:#eff4f5}
+.dayRow{border-color:#314653;padding:10px 5px;font-size:11px}.dayRow:hover,.daySelected{background:#213944}.daySelected{box-shadow:inset 3px 0 #79c8bd}
+.dayRow>strong,.dayTemp{color:#e5edf1}.dayCondition{color:#a4b4be}.dayTemp i{color:#a1b0bb}
+.panelFootnote{background:#2b2a22;border-color:#62583c;color:#d3c49f;border-radius:9px;font-size:9px}
+.atmospherePanel,.ensemblePanel,.weatherWatch{background:#192a36;border:1px solid #354b59;border-radius:13px;padding:15px;margin:0 0 15px}
+.atmosphereHeading strong,.ensembleHeading strong,.watchHeading strong{color:#edf4f6;font-size:13px}
+.atmosphereHeading span,.ensembleHeading span,.watchHeading span{color:#a4b6c0}
+.atmosphereGrid>div,.ensembleModel{background:#20323e;border-color:#3b515d;border-radius:9px}
+.atmosphereGrid span,.ensembleStats span{color:#a8b8c1}.atmosphereGrid strong,.ensembleStats strong{color:#e7eff2}
+.atmospherePanel p,.ensembleFootnote,.weatherWatch small{color:#a5b5bf}
+.ensembleSubhead{color:#a6b7c0}.ensembleMessage{color:#a9bac4}
+.ensembleModelTitle strong{color:#e9f1f4}.ensembleModelTitle span{color:#a6b6c0}
+.dgmStatus,.dgmSummary,.dgmPhenomena>div,.dgmLevels{background:#20313c;border-color:#40535d;color:#d7e1e5;border-radius:9px}
+.dgmStatus span,.dgmSummary p,.dgmPhenomena span,.dgmLevels span{color:#b2c0c8}
+.dgmLink{color:#a5ddd4}
+.locationStatusLine{color:#a7b7c0}
+.locationStatusLine button{color:#a3ded5}
+.forecastHead h2{color:#eaf1f4}
+.modalBackdrop{background:#071019a8;backdrop-filter:blur(9px)}
+.modalPanel{background:#172733;border-color:#405765;border-radius:16px;box-shadow:0 25px 90px #0008}
+.modalHeader{border-color:#354b59}.modalHeader h2{color:#eff5f7}
+.settingRow{border-color:#354a57}.settingRow strong{color:#edf3f5}.settingRow small{color:#a6b6c0}
+.settingSelect{background:#223744!important;border-color:#4a626d!important;color:#eef4f5!important}
+.settingNote{background:#20343d;border-color:#42615e;color:#b5d1ca}
+.footer{background:#111e28;border-color:#2d414e;color:#91a4b0;padding:0 20px}
+.headerActions button{color:#b0c0c9}.headerActions button:hover{color:#b4e6dc;background:#284341}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #8bd5ca!important;outline-offset:2px}
+.lightTheme{--bg:#edf2f3;--surface:#fff;--surface-2:#f4f7f7;--surface-3:#e8eff0;--line:#d5e0e2;--text:#20313a;--muted:#647781;--accent:#247d78;background:#edf2f3;color:#20313a}
+.lightTheme .topbar,.lightTheme .sidebar,.lightTheme .detailPanel,.lightTheme .footer{background:#f8fbfb;border-color:#d9e3e5;color:#20313a}
+.lightTheme .brandName,.lightTheme .panelHeader h1,.lightTheme .forecastHead h2,.lightTheme .atmosphereHeading strong,.lightTheme .ensembleHeading strong,.lightTheme .watchHeading strong{color:#20313a}
+.lightTheme .brandSub,.lightTheme .topMeta,.lightTheme .sideHeading,.lightTheme .sectionLabel,.lightTheme .panelEyebrow,.lightTheme .mapEyebrow,.lightTheme .placeInfo span,.lightTheme .readingMain small,.lightTheme .forecastDate,.lightTheme .timelineLabel,.lightTheme .dayCondition,.lightTheme .atmosphereGrid span,.lightTheme .ensembleStats span,.lightTheme .atmospherePanel p,.lightTheme .ensembleFootnote{color:#657984}
+.lightTheme .modelStatus,.lightTheme .searchWrap,.lightTheme .modelCard,.lightTheme .currentReading,.lightTheme .forecastExplorer,.lightTheme .atmospherePanel,.lightTheme .ensemblePanel,.lightTheme .weatherWatch,.lightTheme .timeReadings,.lightTheme .hourCell,.lightTheme .atmosphereGrid>div,.lightTheme .ensembleModel{background:#fff;border-color:#d7e2e4;color:#31454e}
+.lightTheme .searchWrap input{color:#20313a!important}
+.lightTheme .modelRow strong,.lightTheme .readingMain strong,.lightTheme .readingMetrics strong,.lightTheme .hourCell strong,.lightTheme .dayRow>strong,.lightTheme .dayTemp,.lightTheme .atmosphereGrid strong,.lightTheme .ensembleStats strong{color:#20313a}
+.lightTheme .modelNote,.lightTheme .readingMain span,.lightTheme .readingMetrics div,.lightTheme .timeReadings span,.lightTheme .dayTemp i{color:#667d87}
+.lightTheme .layerButton{color:#526873}.lightTheme .layerButton:hover{background:#eaf2f2}.lightTheme .layerActive{background:#e1f1ef;border-color:#b9d9d4;color:#226b66}
+.lightTheme .sideDivider,.lightTheme .panelDivider,.lightTheme .settingRow{border-color:#dce5e6;background-color:transparent}
+.lightTheme .currentReading{background:linear-gradient(135deg,#e5f1f0,#f5f8f8)}
+.lightTheme .hourSelected{background:#e1f2ef;border-color:#8fc4bb}.lightTheme .hourSelected strong{color:#226b66}
+.lightTheme .dayRow{border-color:#e0e8e9}.lightTheme .dayRow:hover,.lightTheme .daySelected{background:#eaf3f2}
+.lightTheme .panelFootnote{background:#fbf6e9;border-color:#e8d9b2;color:#78633a}
+.lightTheme .modalPanel{background:#fff;border-color:#d5e1e3}.lightTheme .modalHeader h2,.lightTheme .settingRow strong{color:#20313a}
+.lightTheme .settingRow small{color:#657984}.lightTheme .settingSelect{background:#f4f8f8!important;border-color:#d0dddf!important;color:#20313a!important}
+.lightTheme .settingNote{background:#eaf3f2;border-color:#c6dedb;color:#486e6a}
+.lightTheme .weatherGlyph{background:#eef3e7;border-color:#d7e2cb;color:#6e8952}
+.lightTheme .locationStatusLine{color:#657984}
+.lightTheme .footer{color:#7c8f98}
+@media(max-width:1100px){.workspace{grid-template-columns:220px minmax(0,1fr)}.detailPanel{grid-column:1/-1;display:flex;flex-direction:column;padding:20px;gap:0}.forecastExplorer{order:0}.detailPanel .dayList{grid-column:auto;grid-row:auto}}
+@media(max-width:680px){.topbar{height:62px;padding:0 12px}.brandName{font-size:14px}.brandSub{font-size:8px}.modelStatus{padding:7px 9px;font-size:8px;gap:6px}.workspace{display:flex;flex-direction:column}.sidebar{top:62px;bottom:27px;width:min(310px,88vw);padding:18px}.mapArea{height:52vh;min-height:390px}.detailPanel{padding:14px 12px 18px}.panelHeader h1{font-size:23px}.currentReading{padding:14px}.forecastExplorer{padding:13px;margin-bottom:13px}.atmospherePanel,.ensemblePanel,.weatherWatch{padding:13px;margin-bottom:13px}.hourStrip{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.hourCell{min-height:78px}.mapLegend{width:150px}.mapTitle{max-width:48%}.mapControlGroup{max-width:50%}.mapCoordinates{bottom:10px}.weatherMapStamp{top:70px;right:10px;max-width:55%;font-size:8px}.baseMapSwitcher{top:67px;left:10px}.footer{font-size:7px;min-height:30px}}
+@media(prefers-reduced-motion:reduce){.appShell *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
