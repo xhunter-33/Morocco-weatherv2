@@ -9,7 +9,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Six selectable global deterministic forecast models through Open-Meteo: ECMWF IFS HRES, NOAA GFS, DWD ICON, UKMO Global, ECMWF AIFS and CMA GRAPES.
 - Seven ensemble model feeds, requested only when the ensemble panel approaches the viewport; member-based 24 h / 72 h precipitation and snowfall threshold frequencies and P10–P90 accumulation ranges are shown when complete windows are available.
 - Forty Moroccan city/town presets, map-coordinate selection and optional device geolocation.
-- An approximate Morocco coverage polygon guards map taps and device coordinates. It is not an authoritative administrative boundary.
+- Map taps and device coordinates use the loaded administrative GeoJSON Polygon/MultiPolygon geometries when valid, including exclusion of interior holes; the approximate coverage polygon is a fallback only when the external boundary payload is unavailable or unusable. This is a geographic data guard, not a legal sovereignty determination.
 - ECMWF IFS precipitation raster shading is available when the selected forecast hour matches a published grid time. Temperature, wind, snowfall and cloud selections are point-forecast values, not gridded map overlays.
 - Forecast Accuracy Lab compares archived forecast vintages with ERA5 reanalysis. ERA5 is a reanalysis proxy, not independent station observations.
 - GitHub Actions type-check/build/deploy pipeline and GitHub Pages static hosting.
@@ -83,7 +83,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 
 - The DGM panel opens the official source; it does not claim to display a live in-app mirror or live station readings.
 - Weather overlays are conditional on current ECMWF IFS metadata and valid-time coverage; the OM protocol package remains under construction.
-- Geographic containment is approximate until a vetted boundary dataset is integrated.
+- Geographic containment prefers the loaded administrative GeoJSON and falls back to an approximate supported-area outline only if the source is unavailable or invalid. Boundary-source scope still requires review.
 - Accuracy scores are based on ERA5 reanalysis grid comparisons, not independent Moroccan station observations.
 - Ensemble frequencies and spread are not locally calibrated probabilities.
 - The timeline is a forecast, not live radar. Playback animates model forecast frames; it does not create or imply observed radar imagery.
