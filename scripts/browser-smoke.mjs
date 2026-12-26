@@ -78,17 +78,23 @@ try {
   console.log("PASS map tap selects a coordinate forecast without city-dot markers");
   await captureRuntime("map coordinate selection");
 
-  await page.getByRole("button", { name: "Toggle menu" }).click();
-  await page.getByRole("button", { name: /Rain/ }).first().click();
+  const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
+  await layerTrigger.click();
+  await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
   await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
-  console.log("PASS mobile menu and weather measurement selector");
-  await captureRuntime("weather selector");
+  const mapBox = await page.locator(".maplibregl-canvas").boundingBox();
+  const resultsBox = await page.locator("#weather-results").boundingBox();
+  if (!mapBox || !resultsBox || resultsBox.y < mapBox.y + mapBox.height - 2) {
+    throw new Error("Weather results are not positioned below the map");
+  }
+  console.log("PASS weather layer picker selects Rain and results sit below the map");
+  await captureRuntime("weather layer picker");
 
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog", { name: "Weather settings" });
   await settings.waitFor({ timeout: 10000 });
   const selects = settings.getByRole("combobox");
-  await selects.nth(1).click();
+  await selects.nth(2).click();
   await page.getByRole("option", { name: /Fahrenheit/ }).click();
   await settings.getByRole("button", { name: "Reset all preferences" }).click();
   await settings.getByRole("button", { name: "Close" }).click();
