@@ -28,8 +28,9 @@ async function fetchModel(latitude: number, longitude: number, model: typeof mod
     ? "https://api.open-meteo.com/v1/ecmwf"
     : "https://api.open-meteo.com/v1/forecast";
   if (model.id !== "ecmwf_ifs_hres") params.set("models", model.id);
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
   const response = await fetch(endpoint + "?" + params.toString(), {
-    headers: { Accept: "application/json" }, signal,
+    headers: { Accept: "application/json" }, signal: requestSignal,
   });
   if (!response.ok) throw new Error(model.label + " returned HTTP " + response.status);
   const data = await response.json() as { hourly?: Record<string, unknown> };
