@@ -94,7 +94,7 @@ try {
   const mapStatus = page.locator('[class*="weatherMapStamp"]');
   await page.waitForFunction(() => {
     const node = document.querySelector('[class*="weatherMapStamp"]');
-    return !!node && node.textContent?.includes("rain");
+    return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes("rain");
   }, null, { timeout: 30000 });
   await page.waitForFunction(() => {
     const responses = performance.getEntriesByType("resource").map(entry => entry.name);
@@ -135,7 +135,7 @@ try {
     const gradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
     if (!gradient.startsWith("linear-gradient")) throw new Error(`Invalid colour gradient for ${layerCase.label}: ${gradient}`);
     observedGradients.add(gradient);
-    await page.waitForFunction(variable => { const node = document.querySelector('[class*="weatherMapStamp"]'); return !!node && node.textContent?.includes(variable); }, layerCase.variable, { timeout: 30000 });
+    await page.waitForFunction(variable => { const node = document.querySelector('[class*="weatherMapStamp"]'); return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes(variable); }, layerCase.variable, { timeout: 30000 });
   }
   if (observedGradients.size < 5) throw new Error("Weather layers do not have distinct colour gradients");
   console.log("PASS temperature, rain, wind, snow and cloud legends show distinct colour scales and units");
