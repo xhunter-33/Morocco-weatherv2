@@ -123,6 +123,15 @@ export default function HomePage() {
   const rainValue = (v: number) => rainUnit === "in" ? `${(v / 25.4).toFixed(2)} in` : `${v.toFixed(1)} mm`;
   const displayValue = selectedValue == null ? (forecastQuery.isLoading ? "…" : "—") : layer === "temperature" ? tempValue(selectedValue) : layer === "precipitation" ? rainValue(selectedValue) : layer === "wind" ? windValue(selectedValue) : layer === "snow" ? `${selectedValue.toFixed(1)} cm` : `${Math.round(selectedValue)}%`;
   const dailyRows = forecast?.daily.time.slice(0, 5).map((date, i) => ({ date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i] })) ?? [];
+  const next24 = forecast ? forecast.hourly.time.map((_, i) => i).filter(i => i >= firstIndex && i < firstIndex + 24) : [];
+  const maxRain24 = Math.max(0, ...next24.map(i => forecast?.hourly.precipitation[i] ?? 0));
+  const maxSnow24 = Math.max(0, ...next24.map(i => forecast?.hourly.snowfall[i] ?? 0));
+  const maxWind24 = Math.max(0, ...next24.map(i => forecast?.hourly.wind_speed_10m[i] ?? 0));
+  const weatherSignals = [
+    maxRain24 >= 10 ? { title: "Heavy hourly rain possible", detail: `Up to ${maxRain24.toFixed(1)} mm in an hour` } : null,
+    maxSnow24 >= 1 ? { title: "Snowfall possible", detail: `Up to ${maxSnow24.toFixed(1)} cm in an hour` } : null,
+    maxWind24 >= 50 ? { title: "Strong wind possible", detail: `Sustained wind reaches ${Math.round(maxWind24)} km/h` } : null,
+  ].filter((signal): signal is { title: string; detail: string } => signal !== null);
   useEffect(() => {
     if (!mapNode.current || mapRef.current) return;
     const map = new maplibregl.Map({
@@ -210,7 +219,12 @@ export default function HomePage() {
           <div className={styles.panelHeader}><div><span className={styles.panelEyebrow}>SELECTED LOCATION</span><h1>{place.name}</h1><p>{place.region}</p></div><div className={styles.weatherGlyph}>{(selectedSnow ?? 0) > 0 ? <CloudSnow size={29}/> : (selectedRain ?? 0) > 0 ? <CloudRain size={29}/> : <Sun size={29}/>}</div></div>
           <div className={styles.currentReading}><div className={styles.readingMain}><span>{activeLayer.label.toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div></div></div>
           <div className={styles.panelDivider}/>
-          <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>FORECAST EXPLORER</span><h2>Hourly outlook</h2></div><span className={styles.demoPill}>{forecast ? activeForecastModel.label : "WAITING"}</span></div>
+          <div className={styles.weatherWatch} role="status">
+            <div className={styles.watchHeading}><strong>Next 24-hour weather watch</strong><span>{forecast ? "MODEL-BASED" : "WAITING"}</span></div>
+            {!forecast ? <p>Waiting for forecast data.</p> : weatherSignals.length ? weatherSignals.map(signal => <div className={styles.watchSignal} key={signal.title}><strong>{signal.title}</strong><span>{signal.detail}</span></div>) : <p>No heavy-rain, notable-snowfall or strong-wind signal detected in the next 24 hours.</p>}
+            <small>Indicative model signals only — not official warnings.</small>
+          </div>
+                    <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>FORECAST EXPLORER</span><h2>Hourly outlook</h2></div><span className={styles.demoPill}>{forecast ? activeForecastModel.label : "WAITING"}</span></div>
           <div className={styles.forecastDate}>{forecast ? `${selectedDay ? new Date(`${selectedDay}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase() + " · " : ""}LOCAL TIME · ${forecast.timezone}` : "WAITING FOR MODEL DATA"}</div>
           <div className={styles.hourStrip}>{(selectedDay ? visibleHourIndices.map((index, position) => ({ index, position })).filter(({ index }) => ["00", "06", "12", "18"].includes(forecast?.hourly.time[index]?.slice(11, 13) ?? "")) : [0, 6, 12, 18, 24, 30, 36, 42].filter(i => i < forecastHours).map(position => ({ index: hourIndices[position], position }))).map(({ index, position }) => <button key={`${forecast?.hourly.time[index] ?? position}`} onClick={() => setHour(position)} className={`${styles.hourCell} ${hour === position ? styles.hourSelected : ""}`}><span>{selectedDay ? forecast?.hourly.time[index]?.slice(11, 16) : hourLabels[position]}</span><Sun size={15}/><strong>{forecast?.hourly.temperature_2m[index] == null ? "—" : tempValue(forecast.hourly.temperature_2m[index]!)}</strong></button>)}</div>
           <div className={styles.timelineLabel}><span>{selectedDay ? "EXPLORE THIS DAY · 24 HOURS" : `MOVE THROUGH THE NEXT ${forecastHours} HOURS`}</span><strong>{forecast && visibleHourIndices[hour] != null ? new Date(forecast.hourly.time[visibleHourIndices[hour]]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--"}</strong></div>
