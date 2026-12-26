@@ -258,13 +258,24 @@ export default function HomePage() {
       const readMembers = (variable: string) => memberSeries(variable)
         .map(values => values[nearestIndex])
         .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
-      const accumulationMembers = (variable: string, hours: number) => memberSeries(variable)
-        .map(values => {
-          const window = values.slice(nearestIndex + 1, nearestIndex + 1 + hours);
-          if (window.length !== hours || window.some(value => typeof value !== "number" || !Number.isFinite(value))) return null;
-          return (window as number[]).reduce((sum, value) => sum + value, 0);
-        })
-        .filter((value): value is number => value != null && Number.isFinite(value));
+      const accumulationMembers = (variable: string, hours: number) => {
+        const baseMs = Date.parse(dataset.hourly.time[nearestIndex]);
+        const futureIndices = dataset.hourly.time.map((time, index) => ({
+          index,
+          offset: Date.parse(time) - baseMs,
+        })).filter(point => point.offset > 0 && point.offset <= hours * 60 * 60 * 1000);
+        // Only calculate an hourly accumulation when the feed really supplies
+        // every future hour. Coarser or incomplete timelines are not summed
+        // as though each data point represented one hour.
+        if (futureIndices.length !== hours || futureIndices.some((point, index) => point.offset !== (index + 1) * 60 * 60 * 1000)) return [];
+        return memberSeries(variable)
+          .map(values => {
+            const window = futureIndices.map(point => values[point.index]);
+            if (window.some(value => typeof value !== "number" || !Number.isFinite(value))) return null;
+            return (window as number[]).reduce((sum, value) => sum + value, 0);
+          })
+          .filter((value): value is number => value != null && Number.isFinite(value));
+      };
       const temperatures = readMembers("temperature_2m");
       const precipitation = readMembers("precipitation");
       const snowfall = readMembers("snowfall");
