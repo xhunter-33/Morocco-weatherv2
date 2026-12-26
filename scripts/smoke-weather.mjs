@@ -14,6 +14,17 @@ const models = [
   { id: "cma_grapes_global", diagnostics: ["cape", "convective_inhibition", "lifted_index", "visibility"] },
 ];
 
+let providerDailyLimitReached = false;
+class ProviderDailyLimitError extends Error {}
+
+function providerError(label, status, body) {
+  if (status === 429 && /Daily API request limit exceeded/i.test(body)) {
+    providerDailyLimitReached = true;
+    return new ProviderDailyLimitError(`${label}: Open-Meteo daily request quota reached; live data checks are skipped for this run.`);
+  }
+  return new Error(`${label}: API returned HTTP ${status}: ${body.slice(0, 300)}`);
+}
+
 const dailyFields = [
   "temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum", "sunrise", "sunset", "uv_index_max",
 ];
@@ -41,8 +52,8 @@ async function testModel(model) {
     signal: AbortSignal.timeout(25000),
   });
   if (!response.ok) {
-    const body = (await response.text()).slice(0, 300);
-    throw new Error(`${model.id}: API returned HTTP ${response.status}: ${body}`);
+    const body = await response.text();
+    throw providerError(model.id, response.status, body);
   }
 
   const data = await response.json();
@@ -83,12 +94,19 @@ for (const model of models) {
   try {
     results.push(await testModel(model));
   } catch (error) {
-    console.error(`FAIL ${model.id}: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
+    if (error instanceof ProviderDailyLimitError) {
+      console.warn(`SKIP ${model.id}: ${error.message}`);
+    } else {
+      console.error(`FAIL ${model.id}: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    }
   }
+  if (providerDailyLimitReached) break;
 }
 for (const result of results) console.log(`PASS ${result.model}: ${result.hourlyPoints} hourly points, ${result.dailyPoints} daily points; diagnostics: ${result.diagnostics}`);
-if (process.exitCode) {
+if (providerDailyLimitReached) {
+  console.warn("SKIP remaining deterministic and ensemble live checks: Open-Meteo daily request quota was reached. These feeds are unverified in this run; build and browser checks remain separate.");
+} else if (process.exitCode) {
   console.error("One or more live weather API checks failed.");
 } else {
   console.log("All six deterministic live weather API smoke tests passed.");
@@ -111,7 +129,8 @@ async function testSupplementalDiagnostics() {
     signal: AbortSignal.timeout(25000),
   });
   if (!response.ok) {
-    throw new Error(`GFS supplemental diagnostics: API returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+    const body = await response.text();
+    throw providerError("GFS supplemental diagnostics", response.status, body);
   }
   const data = await response.json();
   const times = data.hourly?.time;
@@ -125,11 +144,18 @@ async function testSupplementalDiagnostics() {
   console.log(`PASS GFS supplemental diagnostics: ${times.length} hourly points; ${fields.join(", ")}`);
 }
 
-try {
-  await testSupplementalDiagnostics();
-} catch (error) {
-  console.error(`FAIL GFS supplemental diagnostics: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
+if (providerDailyLimitReached) {
+  console.warn("SKIP GFS supplemental diagnostics: Open-Meteo daily request quota was reached.");
+} else {
+  try {
+    await testSupplementalDiagnostics();
+  } catch (error) {
+    if (error instanceof ProviderDailyLimitError) console.warn(`SKIP GFS supplemental diagnostics: ${error.message}`);
+    else {
+      console.error(`FAIL GFS supplemental diagnostics: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    }
+  }
 }
 
 
@@ -157,7 +183,7 @@ async function testEnsemble(model) {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(30000),
   });
-  if (!response.ok) throw new Error(`${model.id}: API returned HTTP ${response.status}: ${(await response.text()).slice(0, 250)}`);
+  if (!response.ok) throw providerError(model.id, response.status, await response.text());
   const data = await response.json();
   const hourly = data.hourly;
   assert(Array.isArray(hourly?.time) && hourly.time.length >= 24, `${model.id}: ensemble timeline missing or too short`);
@@ -177,15 +203,23 @@ async function testEnsemble(model) {
 }
 
 for (const model of ensembleModels) {
+  if (providerDailyLimitReached) {
+    console.warn(`SKIP ${model.id}: Open-Meteo daily request quota was reached.`);
+    continue;
+  }
   try {
     const result = await testEnsemble(model);
     console.log(`PASS ${result.model}: ${result.timeline} time steps; ${result.temperatureScenarios} temperature scenarios, ${result.precipitationScenarios} precipitation scenarios, ${result.snowfallScenarios} snowfall scenarios`);
   } catch (error) {
-    console.error(`FAIL ${model.id}: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
+    if (error instanceof ProviderDailyLimitError) console.warn(`SKIP ${model.id}: ${error.message}`);
+    else {
+      console.error(`FAIL ${model.id}: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    }
   }
 }
-if (process.exitCode) console.error("One or more live deterministic or ensemble API checks failed.");
+if (providerDailyLimitReached) console.warn("Open-Meteo ensemble feeds were not verified because the provider daily quota was reached.");
+else if (process.exitCode) console.error("One or more live deterministic or ensemble API checks failed.");
 else console.log("All deterministic and seven global ensemble API smoke tests passed.");
 
 

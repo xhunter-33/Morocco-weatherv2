@@ -30,6 +30,7 @@ await page.addInitScript(() => {
 });
 const tileResponses = [];
 const forecastResponses = [];
+const weatherGridResponses = [];
 const requestFailures = [];
 page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
 page.on("console", message => { if (message.type() === "error" && !/429\s*\(Too Many Requests\)/i.test(message.text())) consoleErrors.push(message.text()); });
@@ -44,6 +45,9 @@ page.on("response", response => {
   }
   if (response.url().includes("open-meteo.com")) {
     forecastResponses.push({ status: response.status(), url: response.url() });
+  }
+  if (response.url().includes("openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs")) {
+    weatherGridResponses.push({ status: response.status(), url: response.url() });
   }
 });
 
@@ -80,8 +84,71 @@ try {
 
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
-  await page.getByRole("button", { name: /Precipitation.*mm/ }).click();
-  await page.getByText("PRECIPITATION", { exact: true }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
+  const legendPanel = page.locator('section[aria-label="Map legend and forecast timeline"]');
+  await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 10000 });
+  const rainGradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
+  if (!rainGradient.startsWith("linear-gradient") || !rainGradient.includes("rgba")) {
+    throw new Error(`Rain legend gradient is missing or invalid: ${rainGradient}`);
+  }
+  const mapStatus = page.locator('[class*="weatherMapStamp"]');
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[class*="weatherMapStamp"]');
+    return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes("rain");
+  }, null, { timeout: 30000 });
+  for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.status >= 200 && item.status < 300); attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  const successfulRainGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
+  if (!successfulRainGridFiles.length) {
+    throw new Error(`Rain layer was selected but no successful ECMWF grid tile loaded: ${JSON.stringify(weatherGridResponses.slice(0, 12))}`);
+  }
+  console.log("PASS rain map layer selects its ECMWF grid and the map tile data loads");
+
+  const timelineLayout = await legendPanel.locator('[class*="timeline"]').evaluate(node => getComputedStyle(node).flexDirection);
+  const forecastDayRows = legendPanel.locator('[class*="hours"]');
+  if (timelineLayout !== "column" || await forecastDayRows.count() < 2) {
+    throw new Error("Forecast days are not displayed as separate stacked day rows");
+  }
+  const nextDayHours = legendPanel.locator('[class*="hours"]').nth(1).locator("button");
+  await nextDayHours.nth(12).waitFor({ timeout: 10000 });
+  const selectedHourLabel = await nextDayHours.nth(12).getAttribute("aria-label");
+  const previousMapStatus = await mapStatus.textContent();
+  await nextDayHours.nth(12).click();
+  if (await nextDayHours.nth(12).getAttribute("aria-pressed") !== "true") {
+    throw new Error("Selecting an hour did not update the timeline's selected state");
+  }
+  const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
+  const selectedHour = selectedHourLabel?.match(/(\d{2}):00$/)?.[1];
+  if (!selectedHour || !selectedReading?.includes(`T${selectedHour}:00`)) {
+    throw new Error(`Selected map timeline hour did not sync to the point forecast: ${selectedHourLabel} / ${selectedReading}`);
+  }
+  await page.waitForFunction(previous => {
+    const node = document.querySelector('[class*="weatherMapStamp"]');
+    return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent !== previous;
+  }, previousMapStatus, { timeout: 30000 });
+  console.log("PASS day-grouped map timeline updates both point forecast and ECMWF map frame");
+  const layerCases = [
+    { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C", variable: "temperature_2m" },
+    { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s", variable: "wind_speed_10m" },
+    { name: /Snow.*cm\/h/, label: "Snow colour scale", unit: "cm/h", variable: "snowfall" },
+    { name: /Clouds.*%/, label: "Clouds colour scale", unit: "%", variable: "cloud_cover" },
+    { name: /Rain.*mm\/h/, label: "Rain colour scale", unit: "mm/h", variable: "rain" },
+  ];
+  const observedGradients = new Set([rainGradient]);
+  for (const layerCase of layerCases) {
+    await layerTrigger.click();
+    await page.getByRole("button", { name: layerCase.name }).click();
+    await legendPanel.getByText(layerCase.label, { exact: true }).waitFor({ timeout: 10000 });
+    await legendPanel.getByText(layerCase.unit, { exact: true }).waitFor({ timeout: 10000 });
+    const gradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
+    if (!gradient.startsWith("linear-gradient")) throw new Error(`Invalid colour gradient for ${layerCase.label}: ${gradient}`);
+    observedGradients.add(gradient);
+    await page.waitForFunction(variable => { const node = document.querySelector('[class*="weatherMapStamp"]'); return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes(variable); }, layerCase.variable, { timeout: 30000 });
+
+  }
+  if (observedGradients.size < 5) throw new Error("Weather layers do not have distinct colour gradients");
+  console.log("PASS temperature, rain, wind, snow and cloud legends show distinct colour scales and units");
   const mapBox = await page.locator(".maplibregl-canvas").boundingBox();
   const resultsBox = await page.locator("#weather-results").boundingBox();
   if (!mapBox || !resultsBox || resultsBox.y < mapBox.y + mapBox.height - 2) {
