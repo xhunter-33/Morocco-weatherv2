@@ -61,12 +61,12 @@ const moroccoLocations: Place[] = [
   { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
   { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
 ];
-const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[] }[] = [
-  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"] },
-  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm", legend: ["0", "1", "5", "10", "25+"] },
-  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"] },
-  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
-  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
+const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[]; mapVariable: string }[] = [
+  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"], mapVariable: "temperature_2m" },
+  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm", legend: ["0", "1", "5", "10", "25+"], mapVariable: "precipitation" },
+  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"], mapVariable: "wind_speed_10m" },
+  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"], mapVariable: "snowfall" },
+  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"], mapVariable: "cloud_cover" },
 ];
 const rasterMapStyle = (id: string, tileUrl: string, attribution: string) => ({
   version: 8 as const,
@@ -158,6 +158,7 @@ export default function HomePage() {
   const [ensembleEnabled, setEnsembleEnabled] = useState(false);
   const [mapStyleLoaded, setMapStyleLoaded] = useState(false);
   const [weatherValidTimes, setWeatherValidTimes] = useState<string[]>([]);
+  const [weatherGridVariables, setWeatherGridVariables] = useState<string[]>([]);
   const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
@@ -397,6 +398,7 @@ export default function HomePage() {
       .then(data => {
         if (Array.isArray(data.valid_times) && data.valid_times.length) {
           setWeatherValidTimes(data.valid_times);
+          setWeatherGridVariables(Array.isArray(data.variables) ? data.variables.filter((value: unknown): value is string => typeof value === "string") : []);
           setWeatherMapStatus("ECMWF grid ready");
         } else setWeatherMapStatus("ECMWF grid times unavailable");
       })
@@ -475,7 +477,8 @@ export default function HomePage() {
   useEffect(() => {
     const map = mapRef.current;
     const selectedTime = forecast?.hourly.time[selectedForecastIndex];
-    if (!map || !mapStyleLoaded || !weatherValidTimes.length || !selectedTime) return;
+    const selectedLayer = layers.find(item => item.id === layer);
+    if (!map || !mapStyleLoaded || !weatherValidTimes.length || !selectedTime || !selectedLayer) return;
     const targetTime = forecastTimeToEpoch(selectedTime, forecast?.timezone ?? "Africa/Casablanca");
     let validIndex = 0;
     let smallestGap = Number.POSITIVE_INFINITY;
@@ -487,29 +490,30 @@ export default function HomePage() {
       setWeatherMapStatus("No matching ECMWF grid time for this forecast hour");
       return;
     }
-    const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=precipitation&interpolation=linear";
-    const sourceId = "morocco-wx-precipitation";
-    const layerId = "morocco-wx-precipitation-layer";
+    const variable = selectedLayer.mapVariable;
+    if (!weatherGridVariables.includes(variable)) {
+      setWeatherMapStatus("ECMWF grid does not publish " + variable + " for this run");
+      const layerId = "morocco-wx-weather-layer";
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
+      return;
+    }
+    const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=" + encodeURIComponent(variable) + "&interpolation=linear";
+    const sourceId = "morocco-wx-weather";
+    const layerId = "morocco-wx-weather-layer";
     try {
       const existing = map.getSource(sourceId) as { setUrl?: (url: string) => void } | undefined;
       if (existing?.setUrl) existing.setUrl(sourceUrl);
       else if (!existing) {
         map.addSource(sourceId, { type: "raster", url: sourceUrl, tileSize: 256 });
-        map.addLayer({
-          id: layerId,
-          type: "raster",
-          source: sourceId,
-          layout: { visibility: layer === "precipitation" ? "visible" : "none" },
-          paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 }
-        });
+        map.addLayer({ id: layerId, type: "raster", source: sourceId, layout: { visibility: "visible" }, paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 } });
       }
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", layer === "precipitation" ? "visible" : "none");
-      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · mm · model timestep");
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "visible");
+      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + selectedLayer.unit + " · " + variable);
     } catch (error) {
-      console.warn("Morocco WX precipitation layer error:", error);
-      setWeatherMapStatus("Precipitation layer unavailable");
+      console.warn("Morocco WX weather layer error:", error);
+      setWeatherMapStatus("Weather layer temporarily unavailable");
     }
-  }, [mapStyleLoaded, weatherValidTimes, forecast?.hourly.time, selectedForecastIndex, layer, baseMapStyle]);
+  }, [mapStyleLoaded, weatherValidTimes, weatherGridVariables, forecast?.hourly.time, forecast?.timezone, selectedForecastIndex, layer, baseMapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -537,7 +541,7 @@ export default function HomePage() {
           <div className={styles.selectedPlace}><div className={styles.placePin}><MapIcon size={17}/></div><div className={styles.placeInfo}><strong>{place.name}</strong><span>{place.region}</span></div><Button variant="ghost" size="icon-sm" onClick={() => mapRef.current?.fitBounds(MOROCCO_BOUNDS, { padding: 48, duration: 650 })} aria-label="Show all Morocco"><LocateFixed size={16}/></Button></div>
           <div className={styles.sideDivider}/>
           <div className={styles.sectionLabel}>MODEL DETAILS</div>
-          <div className={styles.modelCard}><div className={styles.modelRow}><span>Forecast model</span><strong>{activeForecastModel.label}</strong></div><div className={styles.modelRow}><span>Grid spacing</span><strong>{activeForecastModel.resolution}</strong></div><div className={styles.modelRow}><span>Data status</span><strong className={styles.demoText}>{forecast ? "Live API data" : forecastQuery.isLoading ? "Loading…" : "Unavailable"}</strong></div><div className={styles.modelNote}>Point forecasts come from the selected global model via Open-Meteo. The map shows ECMWF IFS precipitation grid shading when available; other variables remain point forecasts.</div></div>
+          <div className={styles.modelCard}><div className={styles.modelRow}><span>Forecast model</span><strong>{activeForecastModel.label}</strong></div><div className={styles.modelRow}><span>Grid spacing</span><strong>{activeForecastModel.resolution}</strong></div><div className={styles.modelRow}><span>Data status</span><strong className={styles.demoText}>{forecast ? "Live API data" : forecastQuery.isLoading ? "Loading…" : "Unavailable"}</strong></div><div className={styles.modelNote}>Point forecasts come from the selected global model via Open-Meteo. Map overlays use the ECMWF IFS grid only when the current run metadata confirms that variable and a matching forecast time are available.</div></div>
           <div className={styles.sidebarFooter}><span>BUILT FOR MOROCCO</span><span>v0.1 · PREVIEW</span></div>
         </aside>
 
@@ -550,12 +554,12 @@ export default function HomePage() {
             </button>
             {layerPickerOpen && <div className={styles.weatherLayerMenu} id="weather-layer-options" role="group" aria-label="Choose weather layer">
               {layers.map(item => <button type="button" key={item.id} onClick={() => { setLayer(item.id); setLayerPickerOpen(false); setHour(0); setSelectedDay(null); }} className={layer === item.id ? styles.weatherLayerOptionActive : ""} aria-pressed={layer === item.id}>
-                <span className={styles.weatherLayerOptionIcon}>{item.icon}</span><span>{t(item.label)}</span><small>{item.unit} · {item.id === "precipitation" ? "MAP" : "POINT"}</small>{layer === item.id && <span className={styles.weatherLayerCheck}>✓</span>}
+                <span className={styles.weatherLayerOptionIcon}>{item.icon}</span><span>{t(item.label)}</span><small>{item.unit} · MAP</small>{layer === item.id && <span className={styles.weatherLayerCheck}>✓</span>}
               </button>)}
             </div>}
           </div>
           <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
-          <div className={styles.weatherMapStamp} aria-live="polite">{layer === "precipitation" ? weatherMapStatus : activeLayer.label + " · point forecast only on this map"}</div>
+          <div className={styles.weatherMapStamp} aria-live="polite">{weatherMapStatus}</div>
           <div className={styles.baseMapSwitcher} role="group" aria-label="Choose map style">
             <button type="button" className={baseMapStyle === "topographic" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "topographic"} onClick={() => setBaseMapStyle("topographic")}>{t("Topo")}</button>
             <button type="button" className={baseMapStyle === "satellite" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "satellite"} onClick={() => setBaseMapStyle("satellite")}>{t("Satellite")}</button>
