@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "test:geo": "node --experimental-strip-types --test scripts/moroccoCoverage.test.mjs",
+    "test:specialist-api": "node scripts/specialist-api-smoke.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0"
   },
