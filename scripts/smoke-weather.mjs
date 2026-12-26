@@ -95,6 +95,44 @@ if (process.exitCode) {
 }
 
 
+async function testSupplementalDiagnostics() {
+  const fields = ["cape", "convective_inhibition", "lifted_index", "freezing_level_height", "visibility"];
+  const params = new URLSearchParams({
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
+    models: "ncep_gfs_global",
+    hourly: fields.join(","),
+    forecast_days: "7",
+    timezone: "auto",
+    cell_selection: "land",
+  });
+  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) {
+    throw new Error(`GFS supplemental diagnostics: API returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  }
+  const data = await response.json();
+  const times = data.hourly?.time;
+  assert(Array.isArray(times) && times.length >= 48, "GFS supplemental diagnostics: hourly timeline missing or too short");
+  for (const field of fields) {
+    const values = data.hourly[field];
+    assert(Array.isArray(values), `GFS supplemental diagnostics: ${field} missing`);
+    assert(values.length === times.length, `GFS supplemental diagnostics: ${field} timeline mismatch`);
+    assert(values.some(value => typeof value === "number" && Number.isFinite(value)), `GFS supplemental diagnostics: ${field} contains no numeric values`);
+  }
+  console.log(`PASS GFS supplemental diagnostics: ${times.length} hourly points; ${fields.join(", ")}`);
+}
+
+try {
+  await testSupplementalDiagnostics();
+} catch (error) {
+  console.error(`FAIL GFS supplemental diagnostics: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+}
+
+
 const ensembleModels = [
   { id: "ecmwf_ifs025_ensemble", label: "ECMWF IFS ENS" },
   { id: "ecmwf_aifs025_ensemble", label: "ECMWF AIFS ENS" },
