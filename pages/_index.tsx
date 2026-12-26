@@ -230,12 +230,14 @@ export default function HomePage() {
       // avoids MapLibre delegated-listener initialization races on mobile.
     });
     map.on("click", (event) => {
+      if (!map.getLayer("morocco-city-points")) return;
       const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
       const cityName = features[0]?.properties?.name;
       const selected = moroccoLocations.find((p) => p.name === cityName);
       if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
     });
     map.on("mousemove", (event) => {
+      if (!map.getLayer("morocco-city-points")) { map.getCanvas().style.cursor = ""; return; }
       const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
       map.getCanvas().style.cursor = features.length ? "pointer" : "";
     });
