@@ -1,0 +1,236 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import * as maplibregl from "maplibre-gl";
+import { setWorkerUrl } from "maplibre-gl";
+// @ts-ignore Vite resolves this worker URL at build time.
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+
+setWorkerUrl(workerUrl);
+import { Button } from "../components/Button";
+import { Input } from "../components/Input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
+import styles from "./_index.module.css";
+import { Activity, Cloud, CloudRain, CloudSnow, Compass, Droplets, HelpCircle, LocateFixed, Map as MapIcon, Menu, RefreshCw, Search, Settings, Snowflake, Sun, Wind, X } from "lucide-react";
+import { useEcmwfForecast } from "../helpers/useEcmwfForecast";
+import { Slider } from "../components/Slider";
+
+type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
+type BaseMap = "dark" | "light" | "terrain" | "satellite";
+type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
+
+const moroccoLocations: Place[] = [
+  { name: "Marrakech", region: "Marrakech-Safi", coords: [-7.99, 31.63], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Agadir", region: "Souss-Massa", coords: [-9.60, 30.43], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Casablanca", region: "Casablanca-Settat", coords: [-7.59, 33.57], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Tangier", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.81, 35.76], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Fes", region: "Fès-Meknès", coords: [-5.00, 34.03], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Rabat", region: "Rabat-Salé-Kénitra", coords: [-6.84, 34.02], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Essaouira", region: "Marrakech-Safi", coords: [-9.77, 31.51], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Ouarzazate", region: "Drâa-Tafilalet", coords: [-6.91, 30.92], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Chefchaouen", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.27, 35.17], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Meknes", region: "Fès-Meknès", coords: [-5.55, 33.89], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Tetouan", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.37, 35.57], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "El Jadida", region: "Casablanca-Settat", coords: [-8.50, 33.25], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Safi", region: "Marrakech-Safi", coords: [-9.24, 32.30], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Oujda", region: "Oriental", coords: [-1.91, 34.68], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Nador", region: "Oriental", coords: [-2.93, 35.17], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Al Hoceima", region: "Tanger-Tétouan-Al Hoceïma", coords: [-3.93, 35.25], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Kenitra", region: "Rabat-Salé-Kénitra", coords: [-6.58, 34.26], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Settat", region: "Casablanca-Settat", coords: [-7.62, 33.00], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Beni Mellal", region: "Béni Mellal-Khénifra", coords: [-6.35, 32.34], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Ifrane", region: "Fès-Meknès · Middle Atlas", coords: [-5.11, 33.53], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Midelt", region: "Drâa-Tafilalet", coords: [-4.74, 32.68], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Errachidia", region: "Drâa-Tafilalet", coords: [-4.43, 31.93], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Merzouga", region: "Drâa-Tafilalet · Sahara", coords: [-4.01, 31.10], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Zagora", region: "Drâa-Tafilalet", coords: [-5.84, 30.33], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Tinghir", region: "Drâa-Tafilalet", coords: [-5.53, 31.51], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Taroudant", region: "Souss-Massa", coords: [-8.88, 30.47], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Tiznit", region: "Souss-Massa", coords: [-9.73, 29.70], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Sidi Ifni", region: "Guelmim-Oued Noun", coords: [-10.17, 29.38], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Dakhla", region: "Dakhla-Oued Ed-Dahab", coords: [-15.96, 23.71], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Laayoune", region: "Laâyoune-Sakia El Hamra", coords: [-13.20, 27.15], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Guelmim", region: "Guelmim-Oued Noun", coords: [-10.06, 28.99], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Asilah", region: "Tanger-Tétouan-Al Hoceïma", coords: [-6.03, 35.47], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Larache", region: "Tanger-Tétouan-Al Hoceïma", coords: [-6.16, 35.19], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Taza", region: "Fès-Meknès", coords: [-4.01, 34.21], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Khouribga", region: "Béni Mellal-Khénifra", coords: [-6.91, 32.88], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Mohammedia", region: "Casablanca-Settat", coords: [-7.39, 33.69], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Azrou", region: "Fès-Meknès · Middle Atlas", coords: [-5.22, 33.43], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Imlil", region: "Marrakech-Safi · High Atlas", coords: [-7.92, 31.14], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+];
+const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[] }[] = [
+  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"] },
+  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: ["0", "1", "5", "10", "25+"] },
+  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"] },
+  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
+  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
+];
+const mapStyles: Record<BaseMap, { label: string; style: string | maplibregl.StyleSpecification }> = {
+  dark: { label: "Dark", style: "https://tiles.openfreemap.org/styles/dark" },
+  light: { label: "Light", style: "https://tiles.openfreemap.org/styles/positron" },
+  terrain: { label: "Terrain", style: { version: 8, sources: { topo: { type: "raster", tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenTopoMap contributors" } }, layers: [{ id: "topo", type: "raster", source: "topo", minzoom: 0, maxzoom: 17 }] } },
+  satellite: { label: "Satellite", style: { version: 8, sources: { imagery: { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, attribution: "Tiles © Esri" } }, layers: [{ id: "imagery", type: "raster", source: "imagery", minzoom: 0, maxzoom: 18 }] } },
+};
+const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
+export default function HomePage() {
+  const mapNode = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markerRefs = useRef<Marker[]>([]);
+  const styleReadyRef = useRef(false);
+  const [place, setPlace] = useState<Place>(moroccoLocations[0]);
+  const [layer, setLayer] = useState<Layer>("temperature");
+  const [baseMap, setBaseMap] = useState<BaseMap>("dark");
+  const [hour, setHour] = useState(0);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [temperatureUnit, setTemperatureUnit] = useState<"C" | "F">("C");
+  const [windUnit, setWindUnit] = useState<"kmh" | "mph" | "ms">("kmh");
+  const [rainUnit, setRainUnit] = useState<"mm" | "in">("mm");
+  const [clockFormat, setClockFormat] = useState<"24" | "12">("24");
+  const [forecastHours, setForecastHours] = useState<24 | 48>(48);
+  const forecastQuery = useEcmwfForecast(place.coords[1], place.coords[0]);
+  const forecast = forecastQuery.data;
+  const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => new Date(t).getTime() >= Date.now()) : 0;
+  const firstIndex = Math.max(0, rawFirstIndex);
+  const hourIndices = Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1)));
+  const visibleHourIndices = selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices;
+  const hourLabels = visibleHourIndices.map(i => forecast ? new Date(forecast.hourly.time[i]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--:--");
+  const selectedForecastIndex = visibleHourIndices[hour] ?? 0;
+  const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
+  const selectedRain = forecast?.hourly.precipitation[selectedForecastIndex];
+  const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
+  const selectedSnow = forecast?.hourly.snowfall[selectedForecastIndex];
+  const selectedCloud = forecast?.hourly.cloud_cover[selectedForecastIndex];
+  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
+  const tempValue = (v: number) => temperatureUnit === "F" ? `${Math.round(v * 9 / 5 + 32)}°F` : `${Math.round(v)}°C`;
+  const windValue = (v: number) => windUnit === "mph" ? `${Math.round(v * 0.621371)} mph` : windUnit === "ms" ? `${(v / 3.6).toFixed(1)} m/s` : `${Math.round(v)} km/h`;
+  const rainValue = (v: number) => rainUnit === "in" ? `${(v / 25.4).toFixed(2)} in` : `${v.toFixed(1)} mm`;
+  const displayValue = selectedValue == null ? (forecastQuery.isLoading ? "…" : "—") : layer === "temperature" ? tempValue(selectedValue) : layer === "precipitation" ? rainValue(selectedValue) : layer === "wind" ? windValue(selectedValue) : layer === "snow" ? `${selectedValue.toFixed(1)} cm` : `${Math.round(selectedValue)}%`;
+  const dailyRows = forecast?.daily.time.slice(0, 5).map((date, i) => ({ date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i] })) ?? [];
+  useEffect(() => {
+    if (!mapNode.current || mapRef.current) return;
+    const map = new maplibregl.Map({
+      container: mapNode.current,
+      style: mapStyles[baseMap].style,
+      center: [-6.7, 31.7],
+      zoom: 4.5,
+      minZoom: 3,
+      maxZoom: 13,
+      maxBounds: [[-17.5, 20.5], [1.5, 37.8]],
+      attributionControl: false,
+      fadeDuration: 0,
+      refreshExpiredTiles: false,
+      maxTileCacheSize: 96,
+      trackResize: true,
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    map.on("load", () => {
+      map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
+      markerRefs.current = moroccoLocations.map((p) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.textContent = p.name;
+        el.setAttribute("aria-label", `Show forecast for ${p.name}`);
+        el.title = p.name;
+        el.style.cssText = "background:#102c39;color:#dffaff;border:1px solid #4bcbd8;border-radius:999px;padding:5px 8px;font:600 10px system-ui;white-space:nowrap;box-shadow:0 2px 10px #0009;cursor:pointer;transition:all .15s ease";
+        el.addEventListener("click", (event) => { event.stopPropagation(); setPlace(p); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); });
+        return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(p.coords).addTo(map);
+      });
+      const updateMarkerDensity = () => {
+        const showLabels = map.getZoom() >= 5.8;
+        markerRefs.current.forEach((marker, index) => {
+          const el = marker.getElement();
+          el.textContent = showLabels ? moroccoLocations[index].name : "";
+          el.style.width = showLabels ? "auto" : "10px";
+          el.style.height = showLabels ? "auto" : "10px";
+          el.style.padding = showLabels ? "5px 8px" : "0";
+          el.style.borderRadius = "999px";
+        });
+      };
+      map.on("zoom", updateMarkerDensity);
+      updateMarkerDensity();
+    });
+    mapRef.current = map;
+    return () => { markerRefs.current.forEach(marker => marker.remove()); markerRefs.current = []; map.remove(); mapRef.current = null; };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!styleReadyRef.current) { styleReadyRef.current = true; return; }
+    map.setStyle(mapStyles[baseMap].style);
+  }, [baseMap]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map) map.easeTo({ center: place.coords, zoom: Math.max(map.getZoom(), 7.2), duration: 650 });
+  }, [place]);
+
+  const filteredPlaces = useMemo(() => moroccoLocations.filter(p => `${p.name} ${p.region}`.toLowerCase().includes(query.toLowerCase())), [query]);
+  const activeLayer = layers.find(l => l.id === layer)!;
+  const choosePlace = (p: Place) => { setPlace(p); setQuery(""); setSearchOpen(false); setMenuOpen(false); setHour(0); setSelectedDay(null); };
+
+  return (
+    <main className={styles.appShell}>
+      <header className={styles.topbar}>
+        <div className={styles.brand}><div className={styles.brandMark}><Activity size={20}/></div><div><div className={styles.brandName}>MOROCCO<span>WX</span></div><div className={styles.brandSub}>FORECAST WORKSTATION</div></div></div>
+        <div className={styles.modelStatus}><span className={styles.liveDot}/><span>ECMWF IFS</span><span className={styles.modelResolution}>9 KM</span></div>
+        <div className={styles.headerActions}><Button variant="ghost" size="icon-sm" onClick={() => forecastQuery.refetch()} aria-label="Refresh forecast" disabled={forecastQuery.isFetching}><RefreshCw size={16}/></Button><Button variant="ghost" size="icon-sm" onClick={() => { setHelpOpen(true); setSettingsOpen(false); }} aria-label="Help and guide"><HelpCircle size={17}/></Button><Button variant="ghost" size="icon-sm" onClick={() => { setSettingsOpen(true); setHelpOpen(false); }} aria-label="Settings"><Settings size={17}/></Button><Button variant="ghost" size="icon" className={styles.mobileMenu} onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X size={19}/> : <Menu size={19}/>}</Button></div>
+        <div className={styles.topMeta}><span>MODEL DATA</span><strong>{forecast ? "LIVE FORECAST" : forecastQuery.isLoading ? "CONNECTING" : "UNAVAILABLE"}</strong><span className={styles.utc}>{forecast?.timezone_abbreviation ?? "ECMWF IFS"}</span></div>
+      </header>
+
+      <section className={styles.workspace}>
+        <aside className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}>
+          <div className={styles.sideHeading}><span>LOCATION</span><span className={styles.countryTag}>MA / MOROCCO</span></div>
+          <div className={styles.searchWrap}><Search size={16}/><Input value={query} onChange={e => { setQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} placeholder="Search Moroccan towns…" aria-label="Search Moroccan towns"/><kbd>⌕</kbd></div>
+          {searchOpen && query && <div className={styles.searchResults}>{filteredPlaces.length ? filteredPlaces.map(p => <button key={p.name} onClick={() => choosePlace(p)} className={styles.searchResult}><span>{p.name}</span><small>{p.region}</small></button>) : <div className={styles.noResults}>No Moroccan location found</div>}</div>}
+          <div className={styles.selectedPlace}><div className={styles.placePin}><MapIcon size={17}/></div><div className={styles.placeInfo}><strong>{place.name}</strong><span>{place.region}</span></div><Button variant="ghost" size="icon-sm" onClick={() => mapRef.current?.fitBounds(MOROCCO_BOUNDS, { padding: 48, duration: 650 })} aria-label="Show all Morocco"><LocateFixed size={16}/></Button></div>
+          <div className={styles.sideDivider}/>
+          <div className={styles.sectionLabel}>WEATHER LAYERS</div>
+          <div className={styles.layerList}>{layers.map(item => <button key={item.id} onClick={() => setLayer(item.id)} className={`${styles.layerButton} ${layer === item.id ? styles.layerActive : ""}`}><span className={styles.layerIcon}>{item.icon}</span><span>{item.label}</span><span className={styles.layerUnit}>{item.unit}</span>{layer === item.id && <span className={styles.activeBar}/>}</button>)}</div>
+          <div className={styles.sideDivider}/>
+          <div className={styles.sectionLabel}>MODEL DETAILS</div>
+          <div className={styles.modelCard}><div className={styles.modelRow}><span>Forecast model</span><strong>ECMWF IFS HRES</strong></div><div className={styles.modelRow}><span>Grid spacing</span><strong>~9 km</strong></div><div className={styles.modelRow}><span>Data status</span><strong className={styles.demoText}>{forecast ? "Live API data" : forecastQuery.isLoading ? "Loading…" : "Unavailable"}</strong></div><div className={styles.modelNote}>Point forecasts come from ECMWF IFS HRES via Open-Meteo. The map currently shows locations only; live gridded weather shading is not connected yet.</div></div>
+          <div className={styles.sidebarFooter}><span>BUILT FOR MOROCCO</span><span>v0.1 · PREVIEW</span></div>
+        </aside>
+
+        <div className={styles.mapArea}>
+          <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
+          <div className={styles.mapVignette}/>
+          <div className={styles.mapTopControls}><div className={styles.mapTitle}><span className={styles.mapEyebrow}>MOROCCO / NORTH AFRICA</span><strong>Weather map</strong></div><div className={styles.mapControlGroup}><span className={styles.mapControlLabel}>WEATHER</span><Select value={layer} onValueChange={v => setLayer(v as Layer)}><SelectTrigger className={styles.layerSelect}><SelectValue/></SelectTrigger><SelectContent>{layers.map(l => <SelectItem key={l.id} value={l.id}>{l.label}</SelectItem>)}</SelectContent></Select></div></div>
+          <div className={styles.baseMapSwitcher} aria-label="Base map style">{(Object.keys(mapStyles) as BaseMap[]).map(id => <button key={id} onClick={() => setBaseMap(id)} className={baseMap === id ? styles.baseMapActive : ""}>{mapStyles[id].label}</button>)}</div>
+          <div className={styles.mapCoordinates}><span className={styles.coordDot}/>{place.coords[1].toFixed(2)}°N&nbsp; {Math.abs(place.coords[0]).toFixed(2)}°W <span>·</span> {place.name}</div>
+          <div className={styles.mapLegend}><div className={styles.legendTitle}>{activeLayer.label.toUpperCase()} <span>{activeLayer.unit}</span></div><div className={`${styles.legendGradient} ${styles[`legend_${layer}`]}`}/><div className={styles.legendTicks}>{activeLayer.legend.map((t, i) => <span key={i}>{t}</span>)}</div></div>
+        </div>
+
+        <aside className={styles.detailPanel}>
+          <div className={styles.panelHeader}><div><span className={styles.panelEyebrow}>SELECTED LOCATION</span><h1>{place.name}</h1><p>{place.region}</p></div><div className={styles.weatherGlyph}>{(selectedSnow ?? 0) > 0 ? <CloudSnow size={29}/> : (selectedRain ?? 0) > 0 ? <CloudRain size={29}/> : <Sun size={29}/>}</div></div>
+          <div className={styles.currentReading}><div className={styles.readingMain}><span>{activeLayer.label.toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `ECMWF IFS · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div></div></div>
+          <div className={styles.panelDivider}/>
+          <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>FORECAST EXPLORER</span><h2>Hourly outlook</h2></div><span className={styles.demoPill}>{forecast ? "ECMWF" : "WAITING"}</span></div>
+          <div className={styles.forecastDate}>{forecast ? `${selectedDay ? new Date(`${selectedDay}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase() + " · " : ""}LOCAL TIME · ${forecast.timezone}` : "WAITING FOR MODEL DATA"}</div>
+          <div className={styles.hourStrip}>{(selectedDay ? visibleHourIndices.map((index, position) => ({ index, position })).filter(({ index }) => ["00", "06", "12", "18"].includes(forecast?.hourly.time[index]?.slice(11, 13) ?? "")) : [0, 6, 12, 18, 24, 30, 36, 42].filter(i => i < forecastHours).map(position => ({ index: hourIndices[position], position }))).map(({ index, position }) => <button key={`${forecast?.hourly.time[index] ?? position}`} onClick={() => setHour(position)} className={`${styles.hourCell} ${hour === position ? styles.hourSelected : ""}`}><span>{selectedDay ? forecast?.hourly.time[index]?.slice(11, 16) : hourLabels[position]}</span><Sun size={15}/><strong>{forecast?.hourly.temperature_2m[index] == null ? "—" : tempValue(forecast.hourly.temperature_2m[index]!)}</strong></button>)}</div>
+          <div className={styles.timelineLabel}><span>{selectedDay ? "EXPLORE THIS DAY · 24 HOURS" : `MOVE THROUGH THE NEXT ${forecastHours} HOURS`}</span><strong>{forecast && visibleHourIndices[hour] != null ? new Date(forecast.hourly.time[visibleHourIndices[hour]]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--"}</strong></div>
+          <Slider min={0} max={Math.max(0, visibleHourIndices.length - 1)} step={1} value={[Math.min(hour, Math.max(0, visibleHourIndices.length - 1))]} onValueChange={v => setHour(v[0] ?? 0)} aria-label="Forecast hour" className={styles.timeSlider}/>
+          <div className={styles.timeReadings}><span><CloudRain size={14}/> Rain <strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></span><span><CloudSnow size={14}/> Snow <strong>{selectedSnow == null ? "—" : `${selectedSnow.toFixed(1)} cm`}</strong></span><span><Wind size={14}/> Wind <strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></span></div>
+          <div className={styles.panelDivider}/>
+          <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>Next 5 days</h2></div><span className={styles.smallMuted}>{forecast ? "ECMWF IFS" : "NO DATA"}</span></div>
+          <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{new Date(day.date).toLocaleDateString([], { weekday: "short" })}</strong><span className={styles.dayIcon}>{(day.snow ?? 0) > 0 ? <CloudSnow size={17}/> : (day.rain ?? 0) > 0 ? <CloudRain size={17}/> : <Sun size={17}/>}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm rain` : "Low precipitation"}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
+          <div className={styles.panelFootnote}><span className={styles.infoMark}>i</span><span>{forecast ? "Live point forecasts are from ECMWF IFS HRES via Open-Meteo. The map's coloured weather overlay is still illustrative, not a live gridded field." : "Waiting for ECMWF IFS data. No sample values are being presented as a real forecast."}</span></div>
+        </aside>
+      </section>
+      {(settingsOpen || helpOpen) && <div className={styles.modalBackdrop} onMouseDown={e => { if (e.target === e.currentTarget) { setSettingsOpen(false); setHelpOpen(false); } }}><section className={styles.modalPanel} role="dialog" aria-modal="true" aria-label={settingsOpen ? "Weather settings" : "Help and guide"}><div className={styles.modalHeader}><div><span className={styles.panelEyebrow}>MOROCCO WX · {settingsOpen ? "PREFERENCES" : "QUICK GUIDE"}</span><h2>{settingsOpen ? "Settings" : "How it works"}</h2></div><Button variant="ghost" size="icon" onClick={() => { setSettingsOpen(false); setHelpOpen(false); }} aria-label="Close"><X size={18}/></Button></div>
+        {settingsOpen ? <div className={styles.settingsContent}><div className={styles.settingRow}><div><strong>Temperature</strong><small>Choose how temperatures are displayed</small></div><Select value={temperatureUnit} onValueChange={v => setTemperatureUnit(v as "C" | "F")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="C">Celsius °C</SelectItem><SelectItem value="F">Fahrenheit °F</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Wind speed</strong><small>Measurement for wind readings</small></div><Select value={windUnit} onValueChange={v => setWindUnit(v as "kmh" | "mph" | "ms")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="kmh">km/h</SelectItem><SelectItem value="mph">mph</SelectItem><SelectItem value="ms">m/s</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Precipitation</strong><small>Rain amount units</small></div><Select value={rainUnit} onValueChange={v => setRainUnit(v as "mm" | "in")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="mm">Millimetres (mm)</SelectItem><SelectItem value="in">Inches (in)</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Clock format</strong><small>Local forecast time display</small></div><Select value={clockFormat} onValueChange={v => setClockFormat(v as "24" | "12")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24-hour</SelectItem><SelectItem value="12">12-hour</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>Forecast timeline</strong><small>How many upcoming hours to explore</small></div><Select value={String(forecastHours)} onValueChange={v => { setForecastHours(Number(v) as 24 | 48); setHour(0); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24 hours</SelectItem><SelectItem value="48">48 hours</SelectItem></SelectContent></Select></div><Button variant="outline" className={styles.resetSettings} onClick={() => { setTemperatureUnit("C"); setWindUnit("kmh"); setRainUnit("mm"); setClockFormat("24"); setForecastHours(48); setHour(0); setBaseMap("dark"); setLayer("temperature"); }}>Reset all preferences</Button><div className={styles.settingNote}>Map style is controlled directly on the map: Dark, Light, Terrain or Satellite. Your preferences apply immediately during this visit.</div></div> : <div className={styles.helpContent}><article><span>01</span><div><strong>Choose a Moroccan location</strong><p>Tap a labelled city marker or search for a town in the Location panel. The forecast panel updates to that location's coordinates.</p></div></article><article><span>02</span><div><strong>Explore the forecast timeline</strong><p>Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.</p></div></article><article><span>03</span><div><strong>Switch weather layers</strong><p>Temperature, rain, wind, snow and cloud controls change the measurement shown in the forecast panel. The legend is a scale guide, not a live map overlay.</p></div></article><article><span>04</span><div><strong>Change the map</strong><p>Use Dark, Light, Terrain or Satellite to change the geographic background. Zoom and pan to explore Morocco.</p></div></article><article><span>05</span><div><strong>Understand the data</strong><p>Point forecasts are fetched from ECMWF IFS through Open-Meteo. Forecasts are model estimates, not guarantees. Continuous coloured weather shading and animated wind are not connected yet.</p></div></article><div className={styles.helpSource}>MODEL: ECMWF IFS HRES · POINT FORECAST DATA · MOROCCO FOCUS</div></div>}
+      </section></div>}
+      <footer className={styles.footer}><span>© MOROCCO WX</span><span>MAP © OPENSTREETMAP CONTRIBUTORS</span><span>ECMWF IFS DATA CONNECTION: PENDING</span></footer>
+    </main>
+  );
+}
