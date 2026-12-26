@@ -42,7 +42,7 @@ GitHub Actions deploys the `dist` folder to GitHub Pages whenever code is pushed
 
 The location forecast requests model-specific hourly diagnostics where documented by the selected provider. Common fields include mean sea-level pressure (hPa), relative humidity, dew point and wind gusts. Additional fields vary by model: ECMWF IFS HRES supplies CAPE, convective inhibition and visibility; ICON Global supplies CAPE and freezing-level height; UKMO Global supplies convective inhibition; ECMWF AIFS supplies CAPE; CMA GRAPES supplies CAPE, convective inhibition, lifted index and visibility; GFS supplies CAPE, convective inhibition, lifted index, freezing-level height and visibility.
 
-A diagnostic that is unavailable for a model is normalized to a null time series and displayed as unavailable, rather than blocking the entire forecast response. These are point-forecast diagnostics, not gridded map analyses or official warnings. CAPE and CIN describe convective potential and must not be interpreted as a deterministic storm prediction.
+A diagnostic that is unavailable for a model is normalized to a null time series and displayed as unavailable, rather than blocking the entire forecast response. A live API smoke test found that ECMWF AIFS currently returns no numeric 10 m wind-gust values for the El Jadida test point; the app therefore displays gusts as unavailable for that model when the provider supplies nulls. These are point-forecast diagnostics, not gridded map analyses or official warnings. CAPE and CIN describe convective potential and must not be interpreted as a deterministic storm prediction.
 
 ## Current known limitation
 
