@@ -59,7 +59,6 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"التوقعات ناتجة عن نماذج الطقس وليست ضماناً. الجدول يعرض توقعات وليس راداراً مباشراً."
   },
   zgh: {
-    "No data":"ⵓⵔ ⵍⵍⵉⵏ ⵉⵙⴼⴽⴰ","Loading…":"ⴰⵙⴰⵍⵉ…","GFS fallback":"GFS ⴰⵙⵎⵓⵜⵜⵉ","GFS fallback unavailable":"GFS ⵓⵔ ⵉⵎⵎⵓⵏ",
     "Language":"ⵜⵓⵜⵍⴰⵢⵜ","Settings":"ⵉⵙⵖⴰⵡⴰⵏ","Temperature":"ⵜⴰⵙⵎⵉⴷⵜ","Wind speed":"ⴰⵙⵎⵎⵉⴹ","Precipitation":"ⴰⵏⵥⴰⵕ",
     "LOCATION":"ⴰⴷⵖⴰⵔ","MODEL DETAILS":"ⵉⵙⴰⵍⵉⵏ ⵏ ⵓⵎⵓⴷⵉⵍ","WEATHER LAYER":"ⵜⴰⵍⵖⴰ ⵏ ⵡⴰⵏⵥⴰⵕ"
   },
