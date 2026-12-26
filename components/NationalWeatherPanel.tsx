@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 type Location = { name: string; region: string; latitude: number; longitude: number };
 type CityWeather = Location & { temperature: number | null; rain: number | null; precipitation: number | null; snowfall: number | null; wind: number | null; code: number | null; localTime: string | null };
-type ApiRow = { current?: Record<string, unknown>; current_units?: Record<string, string>; timezone?: string };
+type ApiRow = { hourly?: Record<string, unknown>; hourly_units?: Record<string, string>; timezone?: string };
 type ApiPayload = ApiRow | ApiRow[];
 
 const panel: React.CSSProperties = { marginTop: 14, padding: 14, border: "1px solid #294354", borderRadius: 12, background: "#0d1d2a", color: "#e5f1f7" };
@@ -54,8 +54,8 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
     const params = new URLSearchParams({
       latitude: locations.map(x => x.latitude).join(","),
       longitude: locations.map(x => x.longitude).join(","),
-      current: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,weather_code",
-      models: "ecmwf_ifs_hres", timezone: "auto",
+      hourly: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,weather_code",
+      forecast_days: "2", models: "ecmwf_ifs_hres", timezone: "GMT",
     });
     try {
       const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { signal });
@@ -63,17 +63,27 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
       if (!response.ok || !payload || (Array.isArray(payload) ? false : payload.error)) throw new Error((Array.isArray(payload) ? "" : payload.reason) || "National forecast request failed (" + response.status + ").");
       const records = Array.isArray(payload) ? payload : [payload];
       if (records.length !== locations.length) throw new Error("The forecast provider returned an incomplete city list.");
+      const targetHour = Math.floor(Date.now() / 3600000) * 3600000;
       const next = records.map((record, index) => {
-        const current = record.current ?? {};
+        const hourly = record.hourly ?? {};
+        const times = Array.isArray(hourly.time) ? hourly.time.filter((v): v is string => typeof v === "string") : [];
+        let nearestIndex = -1;
+        let nearestDistance = Infinity;
+        times.forEach((time, i) => {
+          const epoch = Date.parse(time + "Z");
+          const distance = Math.abs(epoch - targetHour);
+          if (Number.isFinite(epoch) && distance < nearestDistance) { nearestDistance = distance; nearestIndex = i; }
+        });
+        const seriesValue = (key: string) => Array.isArray(hourly[key]) ? numeric(hourly[key][nearestIndex]) : null;
         return {
           ...locations[index],
-          temperature: numeric(current.temperature_2m),
-          rain: numeric(current.rain),
-          precipitation: numeric(current.precipitation),
-          snowfall: numeric(current.snowfall),
-          wind: numeric(current.wind_speed_10m),
-          code: numeric(current.weather_code),
-          localTime: typeof current.time === "string" ? current.time : null,
+          temperature: seriesValue("temperature_2m"),
+          rain: seriesValue("rain"),
+          precipitation: seriesValue("precipitation"),
+          snowfall: seriesValue("snowfall"),
+          wind: seriesValue("wind_speed_10m"),
+          code: seriesValue("weather_code"),
+          localTime: nearestIndex >= 0 ? times[nearestIndex] : null,
         };
       });
       setRows(next); setUpdatedAt(new Date().toISOString());
@@ -134,6 +144,6 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
       </table>
       {filtered.length === 0 && <p style={muted}>No cities match the current filters.</p>}
     </div>}
-    <p style={{ ...muted, marginBottom: 0 }}>These are ECMWF IFS HRES model-derived current conditions, not live DGM station observations. City coordinates represent forecast grid points; local terrain, coastal effects and elevation differences can affect accuracy. Missing values remain unavailable rather than being treated as zero.</p>
+    <p style={{ ...muted, marginBottom: 0 }}>These are ECMWF IFS HRES model-derived values for the nearest available hourly forecast time, not live DGM station observations. City coordinates represent forecast grid points; local terrain, coastal effects and elevation differences can affect accuracy. Missing values remain unavailable rather than being treated as zero.</p>
   </section>;
 }
