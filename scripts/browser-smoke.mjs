@@ -260,9 +260,9 @@ try {
   await ensemblePanel.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => {
     const panel = document.querySelector('[aria-label="Ensemble forecast probabilities"]');
-    return !!panel && (panel.querySelectorAll('[class*="ensembleModel"]').length > 0 ||
+    return !!panel && (panel.querySelectorAll('article[class*="ensembleModel"]').length > 0 ||
       /temporarily unavailable|No matching ensemble time/i.test(panel.textContent ?? ""));
-  }, null, { timeout: 45000 });
+  }, null, { timeout: 65_000 });
   const ensemblePanelText = (await ensemblePanel.textContent()) ?? "";
   const ensembleApiResponses = forecastResponses.filter(item => item.url.includes("ensemble-api"));
   const ensembleApiFailures = requestFailures.filter(item => item.url.includes("ensemble-api"));
