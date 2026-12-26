@@ -80,7 +80,7 @@ try {
 
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
-  await page.getByRole("button", { name: /Precipitation.*mm/ }).click();
+  await page.getByRole("button", { name: /Precipitation.*mm).click();
   await page.getByText("PRECIPITATION", { exact: true }).waitFor({ timeout: 10000 });
   const mapBox = await page.locator(".maplibregl-canvas").boundingBox();
   const resultsBox = await page.locator("#weather-results").boundingBox();
