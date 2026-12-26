@@ -198,51 +198,38 @@ export default function HomePage() {
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    const cityMarkers: maplibregl.Marker[] = [];
     map.on("error", (event) => {
       console.warn("Morocco WX map resource error:", event.error || event);
     });
     map.on("load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
-      map.addSource("morocco-cities", {
-        type: "geojson",
-        data: {
-          type: "FeatureCollection",
-          features: moroccoLocations.map((p) => ({
-            type: "Feature" as const,
-            properties: { name: p.name },
-            geometry: { type: "Point" as const, coordinates: p.coords },
-          })),
-        },
+      // DOM markers avoid style-layer event delegation and render reliably on
+      // mobile browsers with limited WebGL/worker resources.
+      moroccoLocations.forEach((location) => {
+        const markerElement = document.createElement("button");
+        markerElement.type = "button";
+        markerElement.title = location.name;
+        markerElement.setAttribute("aria-label", `Show forecast for ${location.name}`);
+        markerElement.style.cssText = "display:block;width:14px;height:14px;padding:0;border:2px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 6px #0009;cursor:pointer;touch-action:manipulation";
+        markerElement.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setPlace(location);
+          setQuery("");
+          setSearchOpen(false);
+          setHour(0);
+          setSelectedDay(null);
+        });
+        cityMarkers.push(new maplibregl.Marker({ element: markerElement, anchor: "center" }).setLngLat(location.coords).addTo(map));
       });
-      map.addLayer({
-        id: "morocco-city-points",
-        type: "circle",
-        source: "morocco-cities",
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 8, 7, 10, 12, 12],
-          "circle-color": "#1677ff",
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 2,
-          "circle-opacity": 0.96,
-        },
-      });
-      // Use map-level hit testing instead of delegated layer listeners. This
-      // avoids MapLibre delegated-listener initialization races on mobile.
-    });
-    map.on("click", (event) => {
-      if (!map.getLayer("morocco-city-points")) return;
-      const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
-      const cityName = features[0]?.properties?.name;
-      const selected = moroccoLocations.find((p) => p.name === cityName);
-      if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
-    });
-    map.on("mousemove", (event) => {
-      if (!map.getLayer("morocco-city-points")) { map.getCanvas().style.cursor = ""; return; }
-      const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
-      map.getCanvas().style.cursor = features.length ? "pointer" : "";
     });
     mapRef.current = map;
-    return () => { map.remove(); mapRef.current = null; };
+    return () => {
+      cityMarkers.forEach((marker) => marker.remove());
+      map.remove();
+      mapRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
