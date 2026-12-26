@@ -65,7 +65,8 @@ function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): num
   const dLat = rad(lat2 - lat1);
   const dLon = rad(lon2 - lon1);
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const bounded = Math.min(1, Math.max(0, a));
+  return 6371 * 2 * Math.atan2(Math.sqrt(bounded), Math.sqrt(1 - bounded));
 }
 function fmt(value: number | null | undefined, unit = "", digits = 1) {
   return value == null || !Number.isFinite(value) ? "—" : value.toFixed(digits) + unit;
@@ -130,7 +131,7 @@ export default function AdvancedOutlook({ point, selectedTime, cape, cin, lifted
 
   const landUrl = urlFor("https://api.open-meteo.com/v1/forecast", point, {
     hourly: "shortwave_radiation,direct_radiation,diffuse_radiation,soil_moisture_0_to_7cm,soil_moisture_7_to_28cm,et0_fao_evapotranspiration",
-    forecast_days: "3", timezone: "auto",
+    forecast_days: "7", timezone: "auto",
   });
   const land = useData("land-solar-soil", landUrl, enabled);
   const marineUrl = urlFor("https://marine-api.open-meteo.com/v1/marine", point, {
@@ -151,7 +152,7 @@ export default function AdvancedOutlook({ point, selectedTime, cape, cin, lifted
   const seasonal = useData("seasonal-ec46", seasonalUrl, enabled);
   const historyUrl = urlFor("https://previous-runs-api.open-meteo.com/v1/forecast", point, {
     hourly: "temperature_2m_previous_day1,precipitation_previous_day1,wind_speed_10m_previous_day1",
-    models: "ecmwf_ifs_hres", past_days: "7", forecast_days: "1", timezone: "auto",
+    models: "ecmwf_ifs_hres", past_days: "7", forecast_days: "7", timezone: "auto",
   });
   const history = useData("previous-runs", historyUrl, enabled);
 
@@ -178,8 +179,10 @@ export default function AdvancedOutlook({ point, selectedTime, cape, cin, lifted
     swell: valueAt(marine.data?.hourly, "swell_wave_height", marineIndex),
     seaTemp: valueAt(marine.data?.hourly, "sea_surface_temperature", marineIndex),
   }), [marine.data, marineIndex]);
-  const marineGridDistance = typeof marine.data?.latitude === "number" && typeof marine.data?.longitude === "number"
-    ? distanceKm(point.latitude, point.longitude, marine.data.latitude, marine.data.longitude)
+  const marineLatitude = marine.data?.latitude;
+  const marineLongitude = marine.data?.longitude;
+  const marineGridDistance = typeof marineLatitude === "number" && typeof marineLongitude === "number"
+    ? distanceKm(point.latitude, point.longitude, marineLatitude, marineLongitude)
     : null;
   // Do not display a distant ocean cell as if it described an inland city.
   const marineGridIsNearby = marineGridDistance != null && marineGridDistance <= 40;
@@ -253,7 +256,7 @@ export default function AdvancedOutlook({ point, selectedTime, cape, cin, lifted
     <section style={panelStyle} aria-label="Seasonal and subseasonal outlook">
       <div style={titleStyle}><span>Sub-seasonal outlook · selected day</span><span style={statusStyle}>ECMWF EC46 · 36 KM</span></div>
       <State loading={seasonal.isLoading} error={seasonal.isError} empty={seasonal.isSuccess && seasonalTemp == null && seasonalRain24 == null && seasonalSnow == null}/>
-      {seasonal.data && seasonalDayIndex >= 0 && <div style={gridStyle}>
+      {seasonal.data && (seasonalDayIndex >= 0 || seasonalHourIndex >= 0) && <div style={gridStyle}>
         <Tile label="Daily mean temperature" value={fmt(seasonalTemp, " °C")}/>
         <Tile label="Snowfall mean" value={fmt(seasonalSnow, " cm")}/>
         <Tile label="Precipitation · next 24h" value={fmt(seasonalRain24, " mm")}/>
