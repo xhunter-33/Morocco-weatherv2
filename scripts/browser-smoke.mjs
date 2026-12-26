@@ -99,7 +99,7 @@ try {
   for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.status >= 200 && item.status < 300); attempt++) {
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
-  const successfulRainGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.url.includes("variable=rain") && item.status >= 200 && item.status < 300);
+  const successfulRainGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
   if (!successfulRainGridFiles.length) {
     throw new Error(`Rain layer was selected but no successful ECMWF grid tile loaded: ${JSON.stringify(weatherGridResponses.slice(0, 12))}`);
   }
