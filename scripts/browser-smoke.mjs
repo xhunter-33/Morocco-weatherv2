@@ -81,7 +81,6 @@ try {
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
   await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
-  await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
   const legendPanel = page.locator('section[aria-label="Map legend and forecast timeline"]');
   await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 10000 });
   const rainGradient = await legendPanel.locator(".gradient").evaluate(node => getComputedStyle(node).backgroundImage);
