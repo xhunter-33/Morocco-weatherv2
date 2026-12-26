@@ -60,8 +60,10 @@ try {
   console.log("PASS live site loads and MapLibre canvas initializes");
   await captureRuntime("map initialization");
 
+  await page.getByRole("button", { name: "Choose forecast city" }).click();
+  await page.getByRole("button", { name: "Use my current location" }).click();
   await page.getByRole("heading", { name: "Your location", exact: true }).waitFor({ timeout: 15000 });
-  console.log("PASS browser geolocation selects device coordinates");
+  console.log("PASS user-initiated browser geolocation selects device coordinates");
   await captureRuntime("geolocation");
 
   await page.getByRole("button", { name: "Choose forecast city" }).click();

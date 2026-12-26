@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const schema = z.object({
-  latitude: z.number().min(23).max(36),
-  longitude: z.number().min(-16.5).max(-1),
+  latitude: z.number().min(21).max(36),
+  longitude: z.number().min(-17.2).max(-1),
   model: z.enum(["ecmwf_ifs_hres", "ncep_gfs_global", "icon_global", "ukmo_global_deterministic_10km", "ecmwf_aifs025_single", "cma_grapes_global"]),
 });
 

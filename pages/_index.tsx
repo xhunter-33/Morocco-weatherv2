@@ -100,7 +100,7 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~28 km", description: "Global · AI forecast" },
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
-const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
+const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-17.2, 21.0], [-1.0, 36.0]];
 // Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
 const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
   [-17.2, 21.0], [-17.2, 23.3], [-17.2, 24.2], [-16.5, 26.0],
@@ -184,7 +184,7 @@ export default function HomePage() {
   const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
-  const [locationStatus, setLocationStatus] = useState("Finding your location…");
+  const [locationStatus, setLocationStatus] = useState("Choose a city or use your location");
   const [locationError, setLocationError] = useState("");
   const [layer, setLayer] = useState<Layer>("temperature");
   const [layerPickerOpen, setLayerPickerOpen] = useState(false);
@@ -350,7 +350,6 @@ export default function HomePage() {
   }, [ensembleRows]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
-  const selectedPrecipitation = forecast?.hourly.precipitation[selectedForecastIndex];
   const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
   const selectedSnow = forecast?.hourly.snowfall[selectedForecastIndex];
   const selectedCloud = forecast?.hourly.cloud_cover[selectedForecastIndex];
@@ -462,14 +461,21 @@ export default function HomePage() {
           const response = await fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: requestSignal });
           if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
           const data = await response.json();
-          const validTimes = Array.isArray(data.valid_times)
-            ? data.valid_times.filter((value: unknown): value is string => typeof value === "string")
-            : [];
-          if (!validTimes.length) throw new Error("Weather grid metadata did not include valid times");
+          const rawValidTimes: unknown = data.valid_times;
+          if (!Array.isArray(rawValidTimes) || !rawValidTimes.length ||
+              !rawValidTimes.every((value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value))) ||
+              new Set(rawValidTimes).size !== rawValidTimes.length) {
+            throw new Error("Weather grid metadata contains missing, invalid or duplicate valid times");
+          }
+          const rawVariables: unknown = data.variables;
+          if (!Array.isArray(rawVariables) || !rawVariables.length ||
+              !rawVariables.every((value: unknown) => typeof value === "string")) {
+            throw new Error("Weather grid metadata did not include valid variable names");
+          }
           if (cancelled) return;
-          setWeatherValidTimes(validTimes);
-          setWeatherGridVariables(Array.isArray(data.variables) ? data.variables.filter((value: unknown): value is string => typeof value === "string") : []);
-          setWeatherMapStatus("ECMWF grid ready");
+          setWeatherValidTimes(rawValidTimes);
+          setWeatherGridVariables(rawVariables);
+          setWeatherMapStatus("ECMWF grid metadata ready");
           return;
         } catch (error) {
           if (controller.signal.aborted || cancelled) return;
@@ -487,11 +493,6 @@ export default function HomePage() {
       cancelled = true;
       controller.abort();
     };
-  }, []);
-
-  useEffect(() => {
-    if (typeof navigator !== "undefined" && "geolocation" in navigator) requestLocation();
-    else setLocationStatus("Choose a city");
   }, []);
 
   useEffect(() => {
@@ -837,6 +838,8 @@ export default function HomePage() {
           <AdvancedOutlook
             key={`advanced-${place.coords[1]}-${place.coords[0]}`}
             point={{ latitude: place.coords[1], longitude: place.coords[0], name: place.name, elevation: forecast?.elevation }}
+            selectedTime={forecast?.hourly.time[selectedForecastIndex]}
+            timezone={forecast?.timezone}
             cape={selectedCape.value}
             cin={selectedCin.value}
             liftedIndex={selectedLiftedIndex.value}

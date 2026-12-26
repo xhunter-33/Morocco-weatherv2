@@ -4,10 +4,20 @@ import { useQuery } from "@tanstack/react-query";
 
 type Point = { latitude: number; longitude: number; name: string; elevation?: number | null };
 type Series = { time?: unknown; [key: string]: unknown };
-type ApiPayload = { hourly?: Series; daily?: Series; current?: Record<string, unknown>; error?: boolean; reason?: string; timezone?: string };
+type ApiPayload = {
+  latitude?: number;
+  longitude?: number;
+  hourly?: Series;
+  daily?: Series;
+  error?: boolean;
+  reason?: string;
+  timezone?: string;
+};
 
 async function readApi(url: string, signal: AbortSignal): Promise<ApiPayload> {
-  const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.any([signal, AbortSignal.timeout(18000)]) });
+  const timeout = AbortSignal.timeout(18000);
+  const requestSignal = typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeout]) : signal;
+  const response = await fetch(url, { headers: { Accept: "application/json" }, signal: requestSignal });
   if (!response.ok) throw new Error(`Weather data source returned HTTP ${response.status}`);
   const data = await response.json() as ApiPayload;
   if (data.error) throw new Error(data.reason || "The data provider returned an error");
@@ -17,11 +27,68 @@ function values(series: Series | undefined, key: string): (number | null)[] {
   const raw = series?.[key];
   return Array.isArray(raw) ? raw.map(v => typeof v === "number" && Number.isFinite(v) ? v : null) : [];
 }
-function firstFinite(series: Series | undefined, key: string): number | null {
-  return values(series, key).find(v => v != null) ?? null;
+function valueAt(series: Series | undefined, key: string, index: number): number | null {
+  if (index < 0) return null;
+  return values(series, key)[index] ?? null;
+}
+function nearestTimeIndex(rawTimes: unknown, target?: string, toleranceHours = 3): number {
+  if (!target || !Array.isArray(rawTimes)) return -1;
+  const times = rawTimes.filter((value): value is string => typeof value === "string");
+  if (times.length !== rawTimes.length) return -1;
+  const exact = times.indexOf(target);
+  if (exact >= 0) return exact;
+  const targetMs = Date.parse(target);
+  if (!Number.isFinite(targetMs)) return -1;
+  let nearest = -1;
+  let smallestGap = Number.POSITIVE_INFINITY;
+  times.forEach((time, index) => {
+    const candidate = Date.parse(time);
+    if (!Number.isFinite(candidate)) return;
+    const gap = Math.abs(candidate - targetMs);
+    if (gap < smallestGap) { smallestGap = gap; nearest = index; }
+  });
+  return smallestGap <= toleranceHours * 60 * 60 * 1000 ? nearest : -1;
+}
+function dateIndex(rawTimes: unknown, target?: string): number {
+  if (!target || !Array.isArray(rawTimes)) return -1;
+  return rawTimes.findIndex(value => typeof value === "string" && value.slice(0, 10) === target.slice(0, 10));
+}
+function utcDateFromForecastTime(value?: string, timezone = "Africa/Casablanca"): string {
+  if (!value) return "";
+  const [datePart, timePart = "00:00:00"] = value.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour = 0, minute = 0, second = 0] = timePart.split(":").map(Number);
+  if (![year, month, day, hour, minute, second].every(Number.isFinite)) return datePart;
+  const naiveUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(naiveUtc));
+    const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
+    const representedUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+    return new Date(naiveUtc - (representedUtc - naiveUtc)).toISOString().slice(0, 10);
+  } catch {
+    return datePart;
+  }
+}
+function sumWindow(series: Series | undefined, key: string, start: number, count: number): number | null {
+  const data = values(series, key);
+  if (start < 0 || data.length < start + count) return null;
+  const window = data.slice(start, start + count);
+  if (window.length !== count || window.some(value => value == null)) return null;
+  return window.reduce<number>((total, value) => total + (value ?? 0), 0);
+}
+function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = (degrees: number) => degrees * Math.PI / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLon = rad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  const bounded = Math.min(1, Math.max(0, a));
+  return 6371 * 2 * Math.atan2(Math.sqrt(bounded), Math.sqrt(1 - bounded));
 }
 function fmt(value: number | null | undefined, unit = "", digits = 1) {
-  return value == null ? "—" : value.toFixed(digits) + unit;
+  return value == null || !Number.isFinite(value) ? "—" : value.toFixed(digits) + unit;
 }
 function urlFor(base: string, point: Point, params: Record<string, string>) {
   const url = new URL(base);
@@ -29,7 +96,15 @@ function urlFor(base: string, point: Point, params: Record<string, string>) {
   return url.toString();
 }
 function useData(key: string, url: string, enabled = true) {
-  return useQuery({ queryKey: ["morocco-wx-intelligence", key, url], queryFn: ({ signal }) => readApi(url, signal), enabled, staleTime: 30 * 60 * 1000, gcTime: 2 * 60 * 60 * 1000, retry: 1, refetchOnWindowFocus: false });
+  return useQuery({
+    queryKey: ["morocco-wx-intelligence", key, url],
+    queryFn: ({ signal }) => readApi(url, signal),
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 2 * 60 * 60 * 1000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
 }
 const panelStyle: CSSProperties = { border: "1px solid #263d4d", borderRadius: 10, padding: 13, background: "#0e1e2b", marginTop: 12, color: "#dce9f1" };
 const gridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: 8, marginTop: 10 };
@@ -46,13 +121,20 @@ function Tile({ label, value }: { label: string; value: string }) {
 function State({ loading, error, empty }: { loading: boolean; error: boolean; empty?: boolean }) {
   if (loading) return <p style={noteStyle}>Loading model guidance…</p>;
   if (error) return <p style={noteStyle}>This source is temporarily unavailable. Other forecast sections remain independent.</p>;
-  if (empty) return <p style={noteStyle}>No usable values were returned for this location and period.</p>;
+  if (empty) return <p style={noteStyle}>No matching values were returned for the selected time and location.</p>;
   return null;
 }
 
-export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezingLevel, rain, gust }: {
-  point: Point; cape?: number | null; cin?: number | null; liftedIndex?: number | null;
-  freezingLevel?: number | null; rain?: number | null; gust?: number | null;
+export default function AdvancedOutlook({ point, selectedTime, timezone, cape, cin, liftedIndex, freezingLevel, rain, gust }: {
+  point: Point;
+  selectedTime?: string;
+  timezone?: string;
+  cape?: number | null;
+  cin?: number | null;
+  liftedIndex?: number | null;
+  freezingLevel?: number | null;
+  rain?: number | null;
+  gust?: number | null;
 }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -66,9 +148,10 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
     observer.observe(node);
     return () => observer.disconnect();
   }, [enabled]);
+
   const landUrl = urlFor("https://api.open-meteo.com/v1/forecast", point, {
     hourly: "shortwave_radiation,direct_radiation,diffuse_radiation,soil_moisture_0_to_7cm,soil_moisture_7_to_28cm,et0_fao_evapotranspiration",
-    forecast_days: "3", timezone: "auto",
+    forecast_days: "7", timezone: "auto",
   });
   const land = useData("land-solar-soil", landUrl, enabled);
   const marineUrl = urlFor("https://marine-api.open-meteo.com/v1/marine", point, {
@@ -78,52 +161,83 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
   const marine = useData("marine", marineUrl, enabled);
   const floodUrl = urlFor("https://flood-api.open-meteo.com/v1/flood", point, {
     daily: "river_discharge,river_discharge_mean,river_discharge_p25,river_discharge_p75,river_discharge_max",
-    forecast_days: "7", timezone: "auto",
+    forecast_days: "7", timezone: "GMT",
   });
   const flood = useData("flood", floodUrl, enabled);
   const seasonalUrl = urlFor("https://seasonal-api.open-meteo.com/v1/seasonal", point, {
-    daily: "temperature_2m_mean,precipitation_sum", forecast_days: "46", timezone: "auto",
+    hourly: "precipitation",
+    daily: "temperature_2m_mean,snowfall_mean",
+    forecast_days: "46", timezone: "auto", models: "ecmwf_ec46",
   });
-  const seasonal = useData("seasonal", seasonalUrl, enabled);
+  const seasonal = useData("seasonal-ec46", seasonalUrl, enabled);
   const historyUrl = urlFor("https://previous-runs-api.open-meteo.com/v1/forecast", point, {
     hourly: "temperature_2m_previous_day1,precipitation_previous_day1,wind_speed_10m_previous_day1",
-    models: "ecmwf_ifs_hres", past_days: "7", forecast_days: "1", timezone: "auto",
+    models: "ecmwf_ifs_hres", past_days: "7", forecast_days: "7", timezone: "auto",
   });
   const history = useData("previous-runs", historyUrl, enabled);
 
+  const landIndex = nearestTimeIndex(land.data?.hourly?.time, selectedTime, 1.5);
+  const marineIndex = nearestTimeIndex(marine.data?.hourly?.time, selectedTime, 3);
+  const floodUtcDate = utcDateFromForecastTime(selectedTime, timezone);
+  const floodIndex = dateIndex(flood.data?.daily?.time, floodUtcDate);
+  const seasonalHourIndex = nearestTimeIndex(seasonal.data?.hourly?.time, selectedTime, 3);
+  const seasonalDayIndex = dateIndex(seasonal.data?.daily?.time, selectedTime);
+  const historyTime = Array.isArray(history.data?.hourly?.time) ? history.data.hourly.time : [];
+  const historyIndex = nearestTimeIndex(historyTime, selectedTime, 1.5);
+
   const landSummary = useMemo(() => ({
-    solar: firstFinite(land.data?.hourly, "shortwave_radiation"),
-    direct: firstFinite(land.data?.hourly, "direct_radiation"),
-    diffuse: firstFinite(land.data?.hourly, "diffuse_radiation"),
-    soilTop: firstFinite(land.data?.hourly, "soil_moisture_0_to_7cm"),
-    soilDeep: firstFinite(land.data?.hourly, "soil_moisture_7_to_28cm"),
-    et0: firstFinite(land.data?.hourly, "et0_fao_evapotranspiration"),
-  }), [land.data]);
+    solar: valueAt(land.data?.hourly, "shortwave_radiation", landIndex),
+    direct: valueAt(land.data?.hourly, "direct_radiation", landIndex),
+    diffuse: valueAt(land.data?.hourly, "diffuse_radiation", landIndex),
+    soilTop: valueAt(land.data?.hourly, "soil_moisture_0_to_7cm", landIndex),
+    soilDeep: valueAt(land.data?.hourly, "soil_moisture_7_to_28cm", landIndex),
+    et0: valueAt(land.data?.hourly, "et0_fao_evapotranspiration", landIndex),
+  }), [land.data, landIndex]);
   const marineSummary = useMemo(() => ({
-    wave: firstFinite(marine.data?.hourly, "wave_height"),
-    period: firstFinite(marine.data?.hourly, "wave_period"),
-    direction: firstFinite(marine.data?.hourly, "wave_direction"),
-    swell: firstFinite(marine.data?.hourly, "swell_wave_height"),
-    seaTemp: firstFinite(marine.data?.hourly, "sea_surface_temperature"),
-  }), [marine.data]);
+    wave: valueAt(marine.data?.hourly, "wave_height", marineIndex),
+    period: valueAt(marine.data?.hourly, "wave_period", marineIndex),
+    direction: valueAt(marine.data?.hourly, "wave_direction", marineIndex),
+    swell: valueAt(marine.data?.hourly, "swell_wave_height", marineIndex),
+    seaTemp: valueAt(marine.data?.hourly, "sea_surface_temperature", marineIndex),
+  }), [marine.data, marineIndex]);
+  const marineLatitude = marine.data?.latitude;
+  const marineLongitude = marine.data?.longitude;
+  const marineGridDistance = typeof marineLatitude === "number" && typeof marineLongitude === "number"
+    ? distanceKm(point.latitude, point.longitude, marineLatitude, marineLongitude)
+    : null;
+  // Do not display a distant ocean cell as if it described an inland city.
+  const marineGridIsNearby = marineGridDistance != null && marineGridDistance <= 40;
+
   const discharge = values(flood.data?.daily, "river_discharge");
-  const seasonalTemp = values(seasonal.data?.daily, "temperature_2m_mean");
-  const seasonalRain = values(seasonal.data?.daily, "precipitation_sum");
-  const historyTime = Array.isArray(history.data?.hourly?.time) ? history.data.hourly!.time as string[] : [];
-  const historyTemp = values(history.data?.hourly, "temperature_2m_previous_day1");
-  const historyRain = values(history.data?.hourly, "precipitation_previous_day1");
-  const historyWind = values(history.data?.hourly, "wind_speed_10m_previous_day1");
-  const validHistory = historyTime.filter((_, i) => historyTemp[i] != null || historyRain[i] != null || historyWind[i] != null).length;
-  const stormSignal = cape == null ? "Unavailable" : cape >= 1000 && (cin == null || cin > -100) ? "Elevated convective energy" : cape >= 400 ? "Some convective energy" : "Limited convective energy";
+  const dischargeMean = valueAt(flood.data?.daily, "river_discharge_mean", floodIndex);
+  const dischargeP25 = valueAt(flood.data?.daily, "river_discharge_p25", floodIndex);
+  const dischargeP75 = valueAt(flood.data?.daily, "river_discharge_p75", floodIndex);
+  const dischargeMax = valueAt(flood.data?.daily, "river_discharge_max", floodIndex);
+  const seasonalTemp = valueAt(seasonal.data?.daily, "temperature_2m_mean", seasonalDayIndex);
+  const seasonalSnow = valueAt(seasonal.data?.daily, "snowfall_mean", seasonalDayIndex);
+  // EC46 precipitation is six-hourly: require all four intervals for a complete 24-hour sum.
+  const seasonalRain24 = sumWindow(seasonal.data?.hourly, "precipitation", seasonalHourIndex, 4);
+  const historyTemp = valueAt(history.data?.hourly, "temperature_2m_previous_day1", historyIndex);
+  const historyRain = valueAt(history.data?.hourly, "precipitation_previous_day1", historyIndex);
+  const historyWind = valueAt(history.data?.hourly, "wind_speed_10m_previous_day1", historyIndex);
+  const validHistory = historyTime.filter((_, i) =>
+    valueAt(history.data?.hourly, "temperature_2m_previous_day1", i) != null ||
+    valueAt(history.data?.hourly, "precipitation_previous_day1", i) != null ||
+    valueAt(history.data?.hourly, "wind_speed_10m_previous_day1", i) != null,
+  ).length;
 
   return <section ref={sectionRef} aria-label="Advanced Morocco weather intelligence" style={{ marginTop: 16 }}>
-    <div style={{ margin: "5px 0 10px" }}><span style={statusStyle}>MOROCCO WX · ADVANCED INTELLIGENCE</span><h2 style={{ fontSize: 15, margin: "4px 0", color: "#e5f1f7" }}>Specialist forecast centers</h2><p style={noteStyle}>Additional global model products for the selected coordinate. Each source can fail independently; unavailable data is never replaced with invented values.</p></div>
-    {!enabled && <p style={noteStyle}>Specialist datasets load only when this section approaches the screen, keeping the initial map and forecast fast.</p> }
+    <div style={{ margin: "5px 0 10px" }}>
+      <span style={statusStyle}>MOROCCO WX · ADVANCED INTELLIGENCE</span>
+      <h2 style={{ fontSize: 15, margin: "4px 0", color: "#e5f1f7" }}>Specialist forecast centers</h2>
+      <p style={noteStyle}>All time-sensitive values follow the selected hour on the main forecast timeline. Each source can fail independently; missing data is never replaced with invented values.</p>
+    </div>
+    {!enabled && <p style={noteStyle}>Specialist datasets load only when this section approaches the screen, keeping the initial map and forecast fast.</p>}
 
     <section style={panelStyle} aria-label="Soil moisture and solar radiation">
-      <div style={titleStyle}><span>Solar & land-surface center</span><span style={statusStyle}>OPEN-METEO MODEL</span></div>
-      <State loading={land.isLoading} error={land.isError} empty={land.isSuccess && landSummary.solar == null && landSummary.soilTop == null}/>
-      {land.data && <div style={gridStyle}>
+      <div style={titleStyle}><span>Solar & land-surface center</span><span style={statusStyle}>OPEN-METEO FORECAST</span></div>
+      <State loading={land.isLoading} error={land.isError} empty={land.isSuccess && landIndex < 0}/>
+      {land.data && landIndex >= 0 && <div style={gridStyle}>
         <Tile label="Shortwave radiation" value={fmt(landSummary.solar, " W/m²", 0)}/>
         <Tile label="Direct radiation" value={fmt(landSummary.direct, " W/m²", 0)}/>
         <Tile label="Diffuse radiation" value={fmt(landSummary.diffuse, " W/m²", 0)}/>
@@ -131,69 +245,69 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
         <Tile label="Soil moisture · 7–28 cm" value={fmt(landSummary.soilDeep, " m³/m³", 3)}/>
         <Tile label="Reference ET₀" value={fmt(landSummary.et0, " mm", 2)}/>
       </div>}
-      <p style={noteStyle}>Forecast-model radiation and soil moisture, not a live satellite image or in-situ soil sensor. Radiation is an hourly model value; missing fields remain unavailable.</p>
+      <p style={noteStyle}>Forecast-model radiation and soil moisture, not a live satellite image or in-situ sensor. Values correspond to the selected valid hour.</p>
     </section>
 
     <section style={panelStyle} aria-label="Marine weather">
       <div style={titleStyle}><span>Atlantic & Mediterranean marine center</span><span style={statusStyle}>MARINE MODEL</span></div>
-      <State loading={marine.isLoading} error={marine.isError} empty={marine.isSuccess && marineSummary.wave == null}/>
-      {marine.data && marineSummary.wave != null && <div style={gridStyle}>
+      <State loading={marine.isLoading} error={marine.isError} empty={marine.isSuccess && (!marineGridIsNearby || marineSummary.wave == null || marineIndex < 0)}/>
+      {marine.data && marineGridIsNearby && marineIndex >= 0 && marineSummary.wave != null && <div style={gridStyle}>
         <Tile label="Significant wave height" value={fmt(marineSummary.wave, " m")}/>
         <Tile label="Wave period" value={fmt(marineSummary.period, " s", 0)}/>
         <Tile label="Wave direction" value={fmt(marineSummary.direction, "°", 0)}/>
         <Tile label="Swell height" value={fmt(marineSummary.swell, " m")}/>
         <Tile label="Sea-surface temperature" value={fmt(marineSummary.seaTemp, " °C")}/>
+        <Tile label="Selected sea-grid distance" value={fmt(marineGridDistance, " km", 1)}/>
       </div>}
-      <p style={noteStyle}>The marine grid can select a nearby sea cell; coastal accuracy is limited. This is general forecast guidance, not navigation or boating safety information.</p>
+      {!marine.isLoading && marine.isSuccess && !marineGridIsNearby && <p style={noteStyle}>No marine grid cell is within 40 km of this location. Distant ocean conditions are hidden instead of being shown as local weather.</p>}
+      <p style={noteStyle}>The marine grid is a model estimate; coastal accuracy is limited. This is general forecast guidance, not navigation or boating safety information.</p>
     </section>
 
     <section style={panelStyle} aria-label="River discharge and flood awareness">
       <div style={titleStyle}><span>River discharge & flood awareness</span><span style={statusStyle}>GLOFAS</span></div>
-      <State loading={flood.isLoading} error={flood.isError} empty={flood.isSuccess && discharge.length === 0}/>
-      {discharge.length > 0 && <div style={gridStyle}>
-        <Tile label="Next daily discharge" value={fmt(discharge[0], " m³/s", 2)}/>
-        <Tile label="Forecast days returned" value={String(discharge.filter(v => v != null).length)}/>
-        <Tile label="Peak in returned period" value={discharge.some(v => v != null) ? fmt(Math.max(...discharge.filter((v): v is number => v != null)), " m³/s", 2) : "—"}/>
+      <State loading={flood.isLoading} error={flood.isError} empty={flood.isSuccess && (floodIndex < 0 || dischargeMean == null && discharge[floodIndex] == null)}/>
+      {flood.data && floodIndex >= 0 && (dischargeMean != null || discharge[floodIndex] != null) && <div style={gridStyle}>
+        <Tile label="Selected UTC day · river discharge" value={fmt(dischargeMean ?? discharge[floodIndex], " m³/s", 2)}/>
+        <Tile label="Ensemble 25th–75th percentile" value={dischargeP25 == null || dischargeP75 == null ? "—" : fmt(dischargeP25, "", 2) + "–" + fmt(dischargeP75, " m³/s", 2)}/>
+        <Tile label="Ensemble maximum" value={fmt(dischargeMax, " m³/s", 2)}/>
       </div>}
-      <p style={noteStyle}>GloFAS river-discharge model output is catchment-scale guidance. A coordinate may not map to a monitored river cell; no value does not mean no flood risk. This is not an official warning.</p>
+      <p style={noteStyle}>GloFAS discharge is daily UTC-based catchment guidance; the selected local forecast hour is mapped to its UTC date. A coordinate may not map to a representative river cell; no value does not mean no flood risk. This is not an official warning.</p>
     </section>
 
     <section style={panelStyle} aria-label="Seasonal and subseasonal outlook">
-      <div style={titleStyle}><span>Sub-seasonal & seasonal outlook</span><span style={statusStyle}>ECMWF EC46 / SEAS5</span></div>
-      <State loading={seasonal.isLoading} error={seasonal.isError} empty={seasonal.isSuccess && seasonalTemp.length === 0 && seasonalRain.length === 0}/>
-      {seasonal.data && <div style={gridStyle}>
-        <Tile label="Temperature mean · first period" value={fmt(seasonalTemp[0], " °C")}/>
-        <Tile label="Precipitation · first period" value={fmt(seasonalRain[0], " mm")}/>
-        <Tile label="Temperature periods" value={String(seasonalTemp.filter(v => v != null).length)}/>
-        <Tile label="Rain periods" value={String(seasonalRain.filter(v => v != null).length)}/>
+      <div style={titleStyle}><span>Sub-seasonal outlook · selected day</span><span style={statusStyle}>ECMWF EC46 · 36 KM</span></div>
+      <State loading={seasonal.isLoading} error={seasonal.isError} empty={seasonal.isSuccess && seasonalTemp == null && seasonalRain24 == null && seasonalSnow == null}/>
+      {seasonal.data && (seasonalDayIndex >= 0 || seasonalHourIndex >= 0) && <div style={gridStyle}>
+        <Tile label="Daily mean temperature" value={fmt(seasonalTemp, " °C")}/>
+        <Tile label="Snowfall mean" value={fmt(seasonalSnow, " cm")}/>
+        <Tile label="Precipitation · next 24h" value={fmt(seasonalRain24, " mm")}/>
       </div>}
-      <p style={noteStyle}>About 36 km resolution and broad anomaly guidance, not a precise daily local forecast. Seasonal output is not bias-corrected; use it for regional tendency only.</p>
+      <p style={noteStyle}>EC46 is a broad 46-day outlook at about 36 km. Precipitation is summed from four six-hour intervals; this is not a high-resolution local daily forecast and is not bias-corrected.</p>
     </section>
 
     <section style={panelStyle} aria-label="Forecast run history">
-      <div style={titleStyle}><span>Forecast history & vintage check</span><span style={statusStyle}>PREVIOUS RUNS API</span></div>
-      <State loading={history.isLoading} error={history.isError} empty={history.isSuccess && validHistory === 0}/>
-      {history.data && validHistory > 0 && <div style={gridStyle}>
-        <Tile label="Historical valid hours" value={String(validHistory)}/>
-        <Tile label="Archived temperature samples" value={String(historyTemp.filter(v => v != null).length)}/>
-        <Tile label="Archived rain samples" value={String(historyRain.filter(v => v != null).length)}/>
-        <Tile label="Archived wind samples" value={String(historyWind.filter(v => v != null).length)}/>
+      <div style={titleStyle}><span>Forecast history · previous-day vintage</span><span style={statusStyle}>PREVIOUS RUNS API</span></div>
+      <State loading={history.isLoading} error={history.isError} empty={history.isSuccess && (historyIndex < 0 || validHistory === 0)}/>
+      {history.data && historyIndex >= 0 && <div style={gridStyle}>
+        <Tile label="Forecast temperature · day-ahead vintage" value={fmt(historyTemp, " °C")}/>
+        <Tile label="Forecast precipitation · day-ahead vintage" value={fmt(historyRain, " mm")}/>
+        <Tile label="Forecast wind · day-ahead vintage" value={fmt(historyWind, " km/h")}/>
       </div>}
-      <p style={noteStyle}>Previous Runs provides fixed-lead historical forecast series, not a complete list of model initialization timestamps. This panel reports actual returned sample coverage and does not invent run IDs.</p>
+      <p style={noteStyle}>Each previous-day value is a fixed-lead forecast for the selected valid time, not an observation. The API returns a rolling fixed-lead series, not a full model-run archive.</p>
     </section>
 
     <section style={panelStyle} aria-label="Thunderstorm environment">
       <div style={titleStyle}><span>Thunderstorm environment</span><span style={statusStyle}>POINT DIAGNOSTICS</span></div>
       <div style={gridStyle}>
-        <Tile label="Convective outlook" value={stormSignal}/>
+        <Tile label="Selected valid time" value={selectedTime ? selectedTime.replace("T", " ") : "—"}/>
         <Tile label="CAPE" value={fmt(cape, " J/kg", 0)}/>
         <Tile label="CIN" value={fmt(cin, " J/kg", 0)}/>
-        <Tile label="Lifted index" value={fmt(liftedIndex, "", 1)}/>
+        <Tile label="Lifted index" value={fmt(liftedIndex, " K", 1)}/>
         <Tile label="Freezing level" value={fmt(freezingLevel, " m", 0)}/>
         <Tile label="Forecast rain" value={fmt(rain, " mm", 1)}/>
         <Tile label="Wind gust" value={fmt(gust, " km/h", 0)}/>
       </div>
-      <p style={noteStyle}>A simple environment summary, not a storm detector or warning. CAPE alone cannot predict thunderstorm occurrence; initiation, moisture, forcing and local observations matter.</p>
+      <p style={noteStyle}>These are atmospheric diagnostics, not a computed storm probability or an official warning. CAPE alone cannot predict thunderstorm occurrence; moisture, inhibition, lift and local observations also matter.</p>
     </section>
 
     <section style={panelStyle} aria-label="Snow and mountain intelligence">
@@ -208,13 +322,13 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
 
     <section style={panelStyle} aria-label="Satellite observation availability">
       <div style={titleStyle}><span>Satellite & observation desk</span><span style={statusStyle}>SOURCE TRANSPARENCY</span></div>
-      <p style={noteStyle}>The current public app has no verified, continuously available Morocco-wide precipitation radar or live DGM station feed. Satellite-derived radiation and model fields are not precipitation observations. This panel deliberately avoids drawing fake radar echoes or labelling forecasts as observed rainfall.</p>
-      <p style={noteStyle}>Regional forecast skill is available in Forecast Accuracy Lab using ERA5 reanalysis as a proxy; it is not independent station verification.</p>
+      <p style={noteStyle}>The app does not have a verified, continuously available Morocco-wide precipitation radar or live DGM station feed. Satellite-derived radiation and model fields are not precipitation observations. No synthetic radar echoes or forecast-as-observation labels are used.</p>
+      <p style={noteStyle}>Forecast skill analysis uses ERA5 reanalysis as a proxy, not independent station verification.</p>
     </section>
 
     <section style={panelStyle} aria-label="Alert source and confidence">
       <div style={titleStyle}><span>Confidence & official alert workflow</span><span style={statusStyle}>MODEL SPREAD + DGM</span></div>
-      <p style={noteStyle}>Model agreement and ensemble spread are available in the existing comparison panels. They are guidance indicators, not calibrated confidence probabilities. Automatic DGM alert ingestion remains disabled until an authorized, stable machine-readable feed is verified.</p>
+      <p style={noteStyle}>Model agreement and ensemble spread are guidance indicators, not calibrated confidence probabilities. Automatic DGM alert ingestion remains disabled until an authorized, stable machine-readable feed is verified.</p>
       <a href="https://www.marocmeteo.ma/" target="_blank" rel="noreferrer" style={{ color: "#63d2dc", fontSize: 11 }}>Open official Direction Générale de la Météorologie source ↗</a>
     </section>
   </section>;
