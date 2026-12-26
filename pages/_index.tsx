@@ -66,7 +66,7 @@ const moroccoLocations: Place[] = [
 ];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: number[]; scaleMin: number; scaleMax: number; mapVariable: string }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: [-10, 0, 10, 20, 30, 40], scaleMin: -10, scaleMax: 40, mapVariable: "temperature_2m" },
-  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [0, 2, 6, 12, 20, 30], scaleMin: 0, scaleMax: 30, mapVariable: "precipitation" },
+  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [0.01, 0.2, 1, 3, 6, 12, 20, 30], scaleMin: 0.01, scaleMax: 30, mapVariable: "rain" },
   { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "m/s", legend: [0, 1, 3, 5, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "wind_speed_10m" },
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: [0, 2, 5, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "snowfall" },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90], scaleMin: 0, scaleMax: 90, mapVariable: "cloud_cover" },
@@ -142,6 +142,7 @@ function isWeatherGridVariableAvailable(variable: string, available: string[]): 
     return available.includes("wind_u_component_10m") && available.includes("wind_v_component_10m");
   }
   if (variable === "snowfall") return available.includes("snowfall_water_equivalent");
+  if (variable === "rain") return available.includes("precipitation") && available.includes("snowfall_water_equivalent");
   return false;
 }
 
@@ -349,7 +350,7 @@ export default function HomePage() {
   const selectedVisibility = getDiagnostic("visibility");
   const diagnosticText = (reading: ReturnType<typeof getDiagnostic>, format: (value: number) => string) =>
     reading.value == null ? (reading.pending ? t("Loading…") : t("No data")) : format(reading.value);
-  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedPrecipitation : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
+  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   // Show a small ±1° forecast band instead of implying false precision.
   // Example: 19°C becomes 18–20°C, and 9°C becomes 8–10°C.
   const tempValue = (v: number) => {
