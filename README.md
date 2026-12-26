@@ -46,7 +46,7 @@ A diagnostic that is unavailable for a model is normalized to a null time series
 
 ## Current known limitation
 
-The precipitation layer uses ECMWF IFS gridded forecast tiles when the matching grid timestep is available. Temperature, wind, snow and cloud selections currently update the selected point forecast only; they are not full-map gridded overlays. Map taps and device location are checked against an approximate Morocco coverage outline, not an authoritative administrative boundary. Official DGM vigilance is linked directly because no stable public alert-data endpoint could be verified for automatic in-app import. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
+The precipitation layer uses ECMWF IFS gridded forecast tiles when the matching grid timestep is available. Temperature, wind, snow and cloud selections currently update the selected point forecast only; they are not full-map gridded overlays. Map taps and device location are checked against an approximate Morocco coverage outline, not an authoritative administrative boundary. Official DGM vigilance is linked directly. A candidate feed path has been referenced publicly, but its response format, browser access, update semantics and reuse permission are not verified, so it is not consumed by the app. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
 
 ## Forecast exploration
 
