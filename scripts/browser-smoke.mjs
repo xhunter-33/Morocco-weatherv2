@@ -120,10 +120,10 @@ try {
   }
   console.log("PASS day-grouped map timeline selects an hour and synchronizes the point forecast");
   const layerCases = [
-    { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C" },
+    { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C", variable: "temperature_2m" },
     { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s" },
     { name: /Snow.*cm\/h/, label: "Snow colour scale", unit: "cm/h" },
-    { name: /Clouds.*%/, label: "Clouds colour scale", unit: "%" },
+    { name: /Clouds.*%/, label: "Clouds colour scale", unit: "%", variable: "cloud_cover" },
     { name: /Rain.*mm\/h/, label: "Rain colour scale", unit: "mm/h" },
   ];
   const observedGradients = new Set([rainGradient]);
@@ -135,6 +135,7 @@ try {
     const gradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
     if (!gradient.startsWith("linear-gradient")) throw new Error(`Invalid colour gradient for ${layerCase.label}: ${gradient}`);
     observedGradients.add(gradient);
+    await page.waitForFunction(variable => { const node = document.querySelector('[class*="weatherMapStamp"]'); return !!node && node.textContent?.includes(variable); }, layerCase.variable, { timeout: 30000 });
   }
   if (observedGradients.size < 5) throw new Error("Weather layers do not have distinct colour gradients");
   console.log("PASS temperature, rain, wind, snow and cloud legends show distinct colour scales and units");
