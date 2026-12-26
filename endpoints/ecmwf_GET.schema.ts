@@ -25,6 +25,7 @@ const hourlySchema = z.object({
   dew_point_2m: numericSeries,
   pressure_msl: numericSeries,
   wind_gusts_10m: numericSeries,
+  uv_index: numericSeries,
   cape: numericSeries,
   convective_inhibition: numericSeries,
   lifted_index: numericSeries,
@@ -46,6 +47,9 @@ export const forecastResponseSchema = z.object({
     temperature_2m_min: numericSeries,
     precipitation_sum: numericSeries,
     snowfall_sum: numericSeries,
+    sunrise: z.array(z.string()),
+    sunset: z.array(z.string()),
+    uv_index_max: numericSeries,
   }),
 });
 
@@ -54,7 +58,7 @@ export type OutputType = z.infer<typeof forecastResponseSchema>;
 const baseHourly = [
   "temperature_2m", "weather_code", "precipitation", "rain", "snowfall", "wind_speed_10m",
   "wind_direction_10m", "wind_gusts_10m", "cloud_cover", "relative_humidity_2m",
-  "dew_point_2m", "pressure_msl",
+  "dew_point_2m", "pressure_msl", "uv_index",
 ] as const;
 
 // Only request diagnostics documented for the selected global model. The API
@@ -96,7 +100,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     latitude: String(valid.latitude),
     longitude: String(valid.longitude),
     hourly: requestedHourly.join(","),
-    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum",
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max",
     forecast_days: "7",
     timezone: "auto",
     wind_speed_unit: "kmh",
@@ -135,6 +139,9 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
       temperature_2m_min: numericSeries,
       precipitation_sum: numericSeries,
       snowfall_sum: numericSeries,
+      sunrise: z.array(z.string()),
+      sunset: z.array(z.string()),
+      uv_index_max: numericSeries,
     }),
   }).safeParse(raw);
 
@@ -157,6 +164,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     dew_point_2m: requiredSeries(envelope.data.hourly.dew_point_2m, "dew point", hourlyTime.length),
     pressure_msl: requiredSeries(envelope.data.hourly.pressure_msl, "sea-level pressure", hourlyTime.length),
     wind_gusts_10m: requiredSeries(envelope.data.hourly.wind_gusts_10m, "wind gust", hourlyTime.length),
+    uv_index: nullableSeries(envelope.data.hourly.uv_index, hourlyTime.length),
     cape: nullableSeries(envelope.data.hourly.cape, hourlyTime.length),
     convective_inhibition: nullableSeries(envelope.data.hourly.convective_inhibition, hourlyTime.length),
     lifted_index: nullableSeries(envelope.data.hourly.lifted_index, hourlyTime.length),
@@ -170,6 +178,9 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     temperature_2m_min: envelope.data.daily.temperature_2m_min,
     precipitation_sum: envelope.data.daily.precipitation_sum,
     snowfall_sum: envelope.data.daily.snowfall_sum,
+    sunrise: envelope.data.daily.sunrise,
+    sunset: envelope.data.daily.sunset,
+    uv_index_max: envelope.data.daily.uv_index_max,
   });
 
   const parsed = forecastResponseSchema.safeParse({
