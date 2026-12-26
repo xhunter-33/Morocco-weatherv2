@@ -12,7 +12,6 @@ export function useEcmwfForecast(latitude: number, longitude: number, model: For
       return failureCount < 2;
     },
     refetchOnWindowFocus: false,
-    placeholderData: (previous) => previous,
   });
 }
 
