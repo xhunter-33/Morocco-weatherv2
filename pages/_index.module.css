@@ -374,3 +374,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   .weatherMapStamp{top:12px;right:9px;max-width:43%;font-size:7px}
   .baseMapSwitcher{top:57px}
 }
+
+
+/* Keep the basemap selector separate from the weather-layer selector. */
+.baseMapSwitcher{top:12px;left:18px}
+@media(max-width:680px){.baseMapSwitcher{top:12px;left:10px}}
+.appShell[dir="rtl"] .baseMapSwitcher{left:auto;right:18px}
+@media(max-width:680px){.appShell[dir="rtl"] .baseMapSwitcher{left:auto;right:10px}}
