@@ -63,7 +63,8 @@ The interface includes English, French, Arabic (right-to-left), Spanish and Germ
 ## Historical climate archive
 
 - Interactive ERA5 / ERA5-Land daily archive for the selected Moroccan coordinate, with selectable date ranges and daily temperature, precipitation, snowfall, wind and sunshine records.
-- Period summaries include mean temperature, highest daily maximum, lowest daily minimum, precipitation and snowfall totals, maximum daily wind and sunshine duration.
+- ERA5 provides temperature, precipitation, snowfall, wind and sunshine summaries. ERA5-Land is restricted to supported temperature fields in this panel; unsupported values remain blank.
+- ERA5 and ERA5-Land have an approximately five-day publication delay.
 - The archive is explicitly labelled as reanalysis, not live station observations; ERA5 begins in 1940 and ERA5-Land begins in 1950. The latest daily records may be revised or unavailable.
 
 ## Forecast exploration
