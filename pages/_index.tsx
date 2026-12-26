@@ -65,11 +65,11 @@ const moroccoLocations: Place[] = [
   { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
 ];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[]; mapVariable: string }[] = [
-  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−20°", "−10°", "0°", "10°", "20°", "30°", "40°"], mapVariable: "temperature_2m" },
-  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm/h", legend: ["0", "0.2", "1", "5", "10", "20+"], mapVariable: "precipitation" },
-  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "m/s", legend: ["0", "2", "5", "10", "20", "40"], mapVariable: "wind_speed_10m" },
-  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: ["0", "0.5", "1", "5", "15", "40+"], mapVariable: "snowfall" },
-  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "20", "40", "60", "80", "90"], mapVariable: "cloud_cover" },
+  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: [-10, 0, 10, 20, 30, 40], scaleMin: -10, scaleMax: 40, mapVariable: "temperature_2m" },
+  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [0, 0.2, 1, 3, 8, 20, 30], scaleMin: 0, scaleMax: 30, mapVariable: "precipitation" },
+  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "m/s", legend: [0, 1, 3, 5, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "wind_speed_10m" },
+  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: [0, 0.5, 1, 3, 10, 20, 40], scaleMin: 0, scaleMax: 40, mapVariable: "snowfall" },
+  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90], scaleMin: 0, scaleMax: 90, mapVariable: "cloud_cover" },
 ];
 const rasterMapStyle = (id: string, tileUrl: string, attribution: string) => ({
   version: 8 as const,
@@ -554,7 +554,7 @@ export default function HomePage() {
       return;
     }
 
-    const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=" + encodeURIComponent(variable) + "&interpolation=linear";
+    const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=" + encodeURIComponent(variable) + "&interpolation=linear" + (baseMapStyle === "satellite" ? "&dark=true" : "");
     try {
       // Hide the previous frame while the source switches, so stale weather is never
       // left visible if the new grid cannot be loaded.
@@ -625,6 +625,7 @@ export default function HomePage() {
             layer={activeLayer}
             hours={mapTimelineHours}
             selectedTime={forecast?.hourly.time[selectedForecastIndex]}
+            darkMap={baseMapStyle === "satellite"}
             onSelectHour={(index, date) => {
               const dayIndices = forecast?.hourly.time
                 .map((time, position) => time.slice(0, 10) === date ? position : -1)
