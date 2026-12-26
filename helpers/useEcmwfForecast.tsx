@@ -47,26 +47,33 @@ async function fetchEnsembleModel(
     timezone: "auto",
     cell_selection: "land",
   });
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(25_000)]);
   const response = await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${params.toString()}`, {
     headers: { Accept: "application/json" },
-    signal,
+    signal: requestSignal,
   });
   if (!response.ok) {
     throw new Error(`${model.label} returned HTTP ${response.status}`);
   }
   const raw = await response.json() as { hourly?: Record<string, unknown> };
   const source = raw.hourly;
-  if (!source || !Array.isArray(source.time) || source.time.length === 0) {
-    throw new Error(`${model.label} returned no hourly timeline`);
+  if (!source || !Array.isArray(source.time) || source.time.length === 0 ||
+      !source.time.every((value): value is string => typeof value === "string")) {
+    throw new Error(`${model.label} returned an invalid hourly timeline`);
   }
-  const hourly: Record<string, unknown[]> & { time: string[] } = {
-    time: source.time as string[],
-  };
+  const time = source.time as string[];
+  const hourly: Record<string, unknown[]> & { time: string[] } = { time };
   for (const [key, value] of Object.entries(source)) {
-    if (Array.isArray(value)) hourly[key] = value;
+    if (key === "time" || !Array.isArray(value)) continue;
+    if (value.length !== time.length) {
+      throw new Error(`${model.label} returned a mismatched ${key} timeline`);
+    }
+    hourly[key] = value;
   }
+  // Ensemble means are not individual scenarios. Require actual member arrays
+  // so a mean-only response can never be counted as probabilistic guidance.
   const hasTemperatureMembers = Object.keys(hourly).some(key =>
-    key === "temperature_2m" || /^temperature_2m_member\d+$/.test(key),
+    /^temperature_2m_member\d+$/.test(key),
   );
   if (!hasTemperatureMembers) {
     throw new Error(`${model.label} returned no temperature ensemble members`);
