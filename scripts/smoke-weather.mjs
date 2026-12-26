@@ -1,6 +1,6 @@
 const location = { latitude: 33.25, longitude: -8.5 };
 const baseHourly = [
-  "temperature_2m", "precipitation", "rain", "snowfall",
+  "temperature_2m", "weather_code", "precipitation", "rain", "snowfall",
   "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m",
   "cloud_cover", "relative_humidity_2m", "dew_point_2m", "pressure_msl",
 ];
