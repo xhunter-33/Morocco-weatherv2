@@ -227,6 +227,21 @@ try {
   }
   console.log("PASS temperature display shows the model value without a fabricated ±1° range");
 
+  await page.getByRole("button", { name: "Settings" }).click();
+  const languageSettings = page.getByRole("dialog", { name: "Weather settings" });
+  const languageSelects = languageSettings.getByRole("combobox");
+  await languageSelects.nth(0).click();
+  await page.getByRole("option", { name: "Français" }).click();
+  await languageSettings.getByRole("button", { name: "Close" }).click();
+  await page.locator('[class*="weatherLayerTrigger"]').click();
+  await page.getByRole("button", { name: /Pluie.*mm\/h/ }).waitFor({ timeout: 10000 });
+  console.log("PASS French interface translates the core weather-layer controls");
+  await page.locator('[class*="weatherLayerTrigger"]').click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const restoreSettings = page.getByRole("dialog", { name: "Weather settings" });
+  await restoreSettings.getByRole("combobox").nth(0).click();
+  await page.getByRole("option", { name: "English" }).click();
+  await restoreSettings.getByRole("button", { name: "Close" }).click();
 
   const upperAirPanel = page.locator('[aria-label="Upper-air atmospheric analysis"]');
   await upperAirPanel.scrollIntoViewIfNeeded();
