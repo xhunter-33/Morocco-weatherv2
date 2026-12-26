@@ -83,11 +83,11 @@ try {
   await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
   const legendPanel = page.locator('section[aria-label="Map legend and forecast timeline"]');
   await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 10000 });
-  const rainGradient = await legendPanel.locator(".gradient").evaluate(node => getComputedStyle(node).backgroundImage);
+  const rainGradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
   if (!rainGradient.startsWith("linear-gradient") || !rainGradient.includes("rgba")) {
     throw new Error(`Rain legend gradient is missing or invalid: ${rainGradient}`);
   }
-  const firstDayHours = legendPanel.locator(".hours button");
+  const firstDayHours = legendPanel.locator('[class*="hours"] button');
   await firstDayHours.nth(1).waitFor({ timeout: 10000 });
   const selectedHourLabel = await firstDayHours.nth(1).getAttribute("aria-label");
   await firstDayHours.nth(1).click();
@@ -113,7 +113,7 @@ try {
     await page.getByRole("button", { name: layerCase.name }).click();
     await legendPanel.getByText(layerCase.label, { exact: true }).waitFor({ timeout: 10000 });
     await legendPanel.getByText(layerCase.unit, { exact: true }).waitFor({ timeout: 10000 });
-    const gradient = await legendPanel.locator(".gradient").evaluate(node => getComputedStyle(node).backgroundImage);
+    const gradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
     if (!gradient.startsWith("linear-gradient")) throw new Error(`Invalid colour gradient for ${layerCase.label}: ${gradient}`);
     observedGradients.add(gradient);
   }
