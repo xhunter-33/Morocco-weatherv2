@@ -145,7 +145,8 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   const hourlyTime = envelope.data.hourly.time;
   const normalizedHourly = {
     time: hourlyTime,
-    temperature_2m: requiredSeries(envelope.data.hourly.temperature_2m, "temperature", hourlyTime.length),\n    weather_code: requiredSeries(envelope.data.hourly.weather_code, "weather condition code", hourlyTime.length),
+    temperature_2m: requiredSeries(envelope.data.hourly.temperature_2m, "temperature", hourlyTime.length),
+    weather_code: requiredSeries(envelope.data.hourly.weather_code, "weather condition code", hourlyTime.length),
     precipitation: requiredSeries(envelope.data.hourly.precipitation, "precipitation", hourlyTime.length),
     rain: requiredSeries(envelope.data.hourly.rain, "rain", hourlyTime.length),
     snowfall: requiredSeries(envelope.data.hourly.snowfall, "snowfall", hourlyTime.length),
