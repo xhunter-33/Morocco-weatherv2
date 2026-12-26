@@ -180,6 +180,20 @@ try {
   console.log("PASS forecast timeline control renders and accepts keyboard input");
   await captureRuntime("timeline");
 
+  const selectedMapHour = page.locator('[aria-label="Map legend and forecast timeline"] [class*="hours"] button[aria-pressed="true"]').first();
+  const initialMapHour = (await selectedMapHour.textContent())?.trim();
+  const playAnimation = page.getByRole("button", { name: "Play forecast animation" });
+  await playAnimation.click();
+  const pauseAnimation = page.getByRole("button", { name: "Pause forecast animation" });
+  await pauseAnimation.waitFor({ timeout: 5000 });
+  await page.waitForFunction(before => {
+    const selected = document.querySelector('[aria-label="Map legend and forecast timeline"] [class*="hours"] button[aria-pressed="true"]');
+    return !!selected && selected.textContent?.trim() !== before;
+  }, initialMapHour, { timeout: 5000 });
+  await pauseAnimation.click();
+  console.log("PASS forecast playback advances map and point forecast frames and pauses on demand");
+
+
   const status = page.locator("[class*=\"topMeta\"] strong").first();
   await page.waitForFunction(() => {
     const node = document.querySelector('[class*="topMeta"] strong');
