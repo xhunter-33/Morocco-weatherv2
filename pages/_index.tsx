@@ -131,7 +131,13 @@ export default function HomePage() {
   const selectedFreezingLevel = forecast?.hourly.freezing_level_height[selectedForecastIndex];
   const selectedVisibility = forecast?.hourly.visibility[selectedForecastIndex];
   const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
-  const tempValue = (v: number) => temperatureUnit === "F" ? `${Math.round(v * 9 / 5 + 32)}°F` : `${Math.round(v)}°C`;
+  // Show a small ±1° forecast band instead of implying false precision.
+  // Example: 19°C becomes 18–20°C, and 9°C becomes 8–10°C.
+  const tempValue = (v: number) => {
+    const center = Math.round(temperatureUnit === "F" ? v * 9 / 5 + 32 : v);
+    const unit = temperatureUnit === "F" ? "°F" : "°C";
+    return `${center - 1}–${center + 1}${unit}`;
+  };
   const windValue = (v: number) => windUnit === "mph" ? `${Math.round(v * 0.621371)} mph` : windUnit === "ms" ? `${(v / 3.6).toFixed(1)} m/s` : `${Math.round(v)} km/h`;
   const rainValue = (v: number) => rainUnit === "in" ? `${(v / 25.4).toFixed(2)} in` : `${v.toFixed(1)} mm`;
   const displayValue = selectedValue == null ? (forecastQuery.isLoading ? "…" : "—") : layer === "temperature" ? tempValue(selectedValue) : layer === "precipitation" ? rainValue(selectedValue) : layer === "wind" ? windValue(selectedValue) : layer === "snow" ? `${selectedValue.toFixed(1)} cm` : `${Math.round(selectedValue)}%`;
