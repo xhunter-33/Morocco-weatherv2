@@ -13,14 +13,17 @@ import { Activity, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, Clo
 import { useEcmwfForecast, useEnsembleForecast, useSupplementalDiagnostics } from "../helpers/useEcmwfForecast";
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
-import ForecastAccuracy from "../components/ForecastAccuracy";
-import ModelComparison from "../components/ModelComparison";
-import AirQualityPanel from "../components/AirQualityPanel";
-import AdvancedOutlook from "../components/AdvancedOutlook";
-import UpperAirPanel from "../components/UpperAirPanel";
 import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
 import { isPointInGeoJsonBoundary, isWithinApproximateMoroccoCoverage } from "../helpers/moroccoCoverage";
+
+// Keep specialist intelligence panels out of the initial map bundle. Each panel
+// loads on demand when React reaches its section, reducing first-render JS work.
+const ForecastAccuracy = React.lazy(() => import("../components/ForecastAccuracy"));
+const ModelComparison = React.lazy(() => import("../components/ModelComparison"));
+const AirQualityPanel = React.lazy(() => import("../components/AirQualityPanel"));
+const AdvancedOutlook = React.lazy(() => import("../components/AdvancedOutlook"));
+const UpperAirPanel = React.lazy(() => import("../components/UpperAirPanel"));
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
 type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
@@ -780,7 +783,7 @@ export default function HomePage() {
             </div>
             <p>Point guidance for this selected location and hour. Elevation uses the provider's terrain model; snow probabilities are raw ensemble frequencies, not calibrated local probabilities. This is not a trail, avalanche or route-safety assessment.</p>
           </section>}
-          <UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading upper-air analysis…</section>}><UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} /></React.Suspense>
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>{t("Ensemble outlook")}</strong><span>{t("PROBABILISTIC GUIDANCE")}</span></div>
             <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${forecastLocalDate(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
@@ -821,9 +824,10 @@ export default function HomePage() {
             </div>
             <p className={styles.ensembleFootnote}>Percentages are raw member frequencies, not locally calibrated probabilities. Accumulation probabilities use complete 24- or 72-hour member windows from the selected forecast hour; incomplete windows are omitted. P10–P90 shows the central 80% range. Source: Open-Meteo ensemble data.</p>
           </section>
-          <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
-          <ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
-          <AirQualityPanel key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} />
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading forecast verification…</section>}><ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading model comparison…</section>}><ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading air-quality guidance…</section>}><AirQualityPanel key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading advanced weather intelligence…</section>}>
           <AdvancedOutlook
             key={`advanced-${place.coords[1]}-${place.coords[0]}`}
             point={{ latitude: place.coords[1], longitude: place.coords[0], name: place.name, elevation: forecast?.elevation }}
@@ -835,7 +839,8 @@ export default function HomePage() {
             freezingLevel={selectedFreezingLevel.value}
             rain={selectedRain}
             gust={selectedGust}
-          />
+          />          </React.Suspense>
+
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Morocco official observation network">
