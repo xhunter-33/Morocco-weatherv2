@@ -316,11 +316,13 @@ export default function HomePage() {
     }
     const fallbackValue = supplementalIndex >= 0 ? supplementalDiagnostics?.[key][supplementalIndex] : null;
     if (typeof fallbackValue === "number" && Number.isFinite(fallbackValue)) {
-      return { value: fallbackValue, source: "GFS fallback", pending: false };
+      return { value: fallbackValue, source: t("GFS fallback"), pending: false };
     }
     return {
       value: null,
-      source: supplementalDiagnosticsQuery.isError ? "GFS fallback unavailable" : "GFS fallback",
+      source: forecastModel === "ncep_gfs_global"
+        ? activeForecastModel.label
+        : supplementalDiagnosticsQuery.isError ? t("GFS fallback unavailable") : t("GFS fallback"),
       pending: supplementalDiagnosticsQuery.isLoading,
     };
   };
@@ -330,7 +332,7 @@ export default function HomePage() {
   const selectedFreezingLevel = getDiagnostic("freezing_level_height");
   const selectedVisibility = getDiagnostic("visibility");
   const diagnosticText = (reading: ReturnType<typeof getDiagnostic>, format: (value: number) => string) =>
-    reading.value == null ? (reading.pending ? "Loading…" : "No data") : format(reading.value);
+    reading.value == null ? (reading.pending ? t("Loading…") : t("No data")) : format(reading.value);
   const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedPrecipitation : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   // Show a small ±1° forecast band instead of implying false precision.
   // Example: 19°C becomes 18–20°C, and 9°C becomes 8–10°C.
