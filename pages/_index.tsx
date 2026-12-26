@@ -8,7 +8,7 @@ import { Input } from "../components/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
 import styles from "./_index.module.css";
 import { Activity, Cloud, CloudRain, CloudSnow, Compass, Crosshair, ChevronDown, Droplets, HelpCircle, LocateFixed, Map as MapIcon, Menu, RefreshCw, Search, Settings, Snowflake, Sun, Wind, X } from "lucide-react";
-import { useEcmwfForecast } from "../helpers/useEcmwfForecast";
+import { useEcmwfForecast, useEnsembleForecast } from "../helpers/useEcmwfForecast";
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
 
@@ -110,12 +110,51 @@ export default function HomePage() {
   const activeForecastModel = forecastModels.find(model => model.id === forecastModel)!;
   const forecastQuery = useEcmwfForecast(place.coords[1], place.coords[0], forecastModel);
   const forecast = forecastQuery.data;
+  const ensembleQuery = useEnsembleForecast(place.coords[1], place.coords[0]);
   const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => new Date(t).getTime() >= Date.now()) : 0;
   const firstIndex = Math.max(0, rawFirstIndex);
   const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
   const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
   const hourLabels = useMemo(() => visibleHourIndices.map(i => forecast ? new Date(forecast.hourly.time[i]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--:--"), [visibleHourIndices, forecast?.hourly.time, clockFormat]);
   const selectedForecastIndex = visibleHourIndices[hour] ?? 0;
+  const ensembleRows = useMemo(() => {
+    const targetTime = forecast?.hourly.time[selectedForecastIndex];
+    if (!targetTime || !ensembleQuery.data?.length) return [];
+    const targetMs = Date.parse(targetTime);
+    return ensembleQuery.data.map(dataset => {
+      let nearestIndex = 0;
+      let nearestGap = Number.POSITIVE_INFINITY;
+      dataset.hourly.time.forEach((time, index) => {
+        const gap = Math.abs(Date.parse(time) - targetMs);
+        if (gap < nearestGap) { nearestGap = gap; nearestIndex = index; }
+      });
+      if (nearestGap > 6 * 60 * 60 * 1000) return null;
+      const readMembers = (variable: string) => Object.entries(dataset.hourly)
+        .filter(([key, values]) => (key === variable || key.startsWith(`${variable}_member`)) && Array.isArray(values))
+        .map(([, values]) => (values as unknown[])[nearestIndex])
+        .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+      const temperatures = readMembers("temperature_2m");
+      const precipitation = readMembers("precipitation");
+      const snowfall = readMembers("snowfall");
+      const probability = (values: number[], predicate: (value: number) => boolean) =>
+        values.length ? Math.round(values.filter(predicate).length / values.length * 100) : null;
+      const quantile = (values: number[], fraction: number) => {
+        if (!values.length) return null;
+        const sorted = [...values].sort((a, b) => a - b);
+        return sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * fraction)))];
+      };
+      return {
+        id: dataset.id,
+        label: dataset.label,
+        members: temperatures.length,
+        temperatureLow: quantile(temperatures, 0.1),
+        temperatureHigh: quantile(temperatures, 0.9),
+        rainChance: probability(precipitation, value => value > 0.1),
+        snowChance: probability(snowfall, value => value > 0.1),
+        freezingChance: probability(temperatures, value => value <= 0),
+      };
+    }).filter((row): row is NonNullable<typeof row> => row !== null && row.members > 0);
+  }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.precipitation[selectedForecastIndex];
   const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
@@ -304,6 +343,31 @@ export default function HomePage() {
               <div><span>Visibility</span><strong>{selectedVisibility == null ? "—" : `${(selectedVisibility / 1000).toFixed(1)} km`}</strong></div>
             </div>
             <p>Point forecast diagnostics for the selected location and forecast hour. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
+          </section>
+          <section className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
+            <div className={styles.ensembleHeading}><strong>Ensemble outlook</strong><span>PROBABILISTIC GUIDANCE</span></div>
+            <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${new Date(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
+            {ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading ECMWF ensemble members…</p>}
+            {ensembleQuery.isError && !ensembleRows.length && <p className={styles.ensembleMessage}>Ensemble guidance is temporarily unavailable. The main forecast remains available.</p>}
+            {!ensembleQuery.isLoading && !ensembleRows.length && !ensembleQuery.isError && <p className={styles.ensembleMessage}>No matching ensemble time is available for this hour.</p>}
+            <div className={styles.ensembleModels}>
+              {ensembleRows.map(model => {
+                const temperatureBand = model.temperatureLow == null || model.temperatureHigh == null
+                  ? "—"
+                  : `${Math.round(temperatureUnit === "F" ? model.temperatureLow * 9 / 5 + 32 : model.temperatureLow)}–${Math.round(temperatureUnit === "F" ? model.temperatureHigh * 9 / 5 + 32 : model.temperatureHigh)}°${temperatureUnit}`;
+                const chance = (value: number | null) => value == null ? "—" : `${value}%`;
+                return <article className={styles.ensembleModel} key={model.id}>
+                  <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span></div>
+                  <div className={styles.ensembleStats}>
+                    <div><span>Rain chance</span><strong>{chance(model.rainChance)}</strong></div>
+                    <div><span>Snow chance</span><strong>{chance(model.snowChance)}</strong></div>
+                    <div><span>Below 0°C</span><strong>{chance(model.freezingChance)}</strong></div>
+                    <div><span>Temperature · P10–P90</span><strong>{temperatureBand}</strong></div>
+                  </div>
+                </article>;
+              })}
+            </div>
+            <p className={styles.ensembleFootnote}>Percentages are raw ensemble-member frequencies for the selected time, not locally calibrated probabilities. P10–P90 shows the central 80% temperature range. Source: Open-Meteo ensemble data.</p>
           </section>
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? "Forecast for your device location" : locationStatus}</span><button type="button" onClick={requestLocation}>Locate me</button></div>
           <div className={styles.panelDivider}/>

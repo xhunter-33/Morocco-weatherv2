@@ -93,3 +93,54 @@ if (process.exitCode) {
 } else {
   console.log("All six live model API smoke tests passed.");
 }
+
+
+const ensembleModels = [
+  { id: "ecmwf_ifs025_ensemble", label: "ECMWF IFS ENS" },
+  { id: "ecmwf_aifs025_ensemble", label: "ECMWF AIFS ENS" },
+];
+
+async function testEnsemble(model) {
+  const params = new URLSearchParams({
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
+    models: model.id,
+    hourly: "temperature_2m,precipitation,snowfall",
+    forecast_days: "3",
+    timezone: "auto",
+    cell_selection: "land",
+  });
+  const response = await fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${params.toString()}`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error(`${model.id}: API returned HTTP ${response.status}: ${(await response.text()).slice(0, 250)}`);
+  const data = await response.json();
+  const hourly = data.hourly;
+  assert(Array.isArray(hourly?.time) && hourly.time.length >= 24, `${model.id}: ensemble timeline missing or too short`);
+  const n = hourly.time.length;
+  const counts = {};
+  for (const variable of ["temperature_2m", "precipitation", "snowfall"]) {
+    const series = Object.entries(hourly).filter(([key, values]) =>
+      (key === variable || new RegExp(`^${variable}_member\\\\d+$`).test(key)) && Array.isArray(values),
+    );
+    assert(series.length > 1, `${model.id}: no member series returned for ${variable}`);
+    for (const [key, values] of series) {
+      assert(values.length === n, `${model.id}: ${key} has mismatched timeline length`);
+    }
+    counts[variable] = series.length;
+  }
+  return { model: model.label, timeline: n, temperatureScenarios: counts.temperature_2m, precipitationScenarios: counts.precipitation, snowfallScenarios: counts.snowfall, status: "PASS" };
+}
+
+for (const model of ensembleModels) {
+  try {
+    const result = await testEnsemble(model);
+    console.log(`PASS ${result.model}: ${result.timeline} time steps; ${result.temperatureScenarios} temperature scenarios, ${result.precipitationScenarios} precipitation scenarios, ${result.snowfallScenarios} snowfall scenarios`);
+  } catch (error) {
+    console.error(`FAIL ${model.id}: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
+}
+if (process.exitCode) console.error("One or more live deterministic or ensemble API checks failed.");
+else console.log("All deterministic and ECMWF ensemble API smoke tests passed.");

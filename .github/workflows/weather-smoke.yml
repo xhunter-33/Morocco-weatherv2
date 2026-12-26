@@ -28,7 +28,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test all six live forecast models
+      - name: Test deterministic and ensemble forecast APIs
         run: node scripts/smoke-weather.mjs
 
   browser-smoke:
