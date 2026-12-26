@@ -62,7 +62,7 @@ const moroccoLocations: Place[] = [
 ];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[] }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"] },
-  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: ["0", "1", "5", "10", "25+"] },
+  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm per hour", legend: ["0", "1", "5", "10", "25+"] }
   { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"] },
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
@@ -127,11 +127,17 @@ export default function HomePage() {
   const forecastQuery = useEcmwfForecast(place.coords[1], place.coords[0], forecastModel);
   const forecast = forecastQuery.data;
   const ensembleQuery = useEnsembleForecast(place.coords[1], place.coords[0]);
-  const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => new Date(t).getTime() >= Date.now()) : 0;
+  const currentLocalHour = forecast ? new Date().toLocaleString("sv-SE", { timeZone: forecast.timezone }).replace(" ", "T").slice(0, 13) : "";
+  const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => t.slice(0, 13) >= currentLocalHour) : 0;
   const firstIndex = Math.max(0, rawFirstIndex);
   const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
   const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
-  const hourLabels = useMemo(() => visibleHourIndices.map(i => forecast ? new Date(forecast.hourly.time[i]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--:--"), [visibleHourIndices, forecast?.hourly.time, clockFormat]);
+  const hourLabels = useMemo(() => visibleHourIndices.map(i => {
+    if (!forecast) return "--:--";
+    const [hours, minutes] = forecast.hourly.time[i].slice(11, 16).split(":").map(Number);
+    if (clockFormat === "24") return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
+  }), [visibleHourIndices, forecast?.hourly.time, clockFormat]);
   const selectedForecastIndex = visibleHourIndices[hour] ?? 0;
   const ensembleRows = useMemo(() => {
     const targetTime = forecast?.hourly.time[selectedForecastIndex];
@@ -165,14 +171,14 @@ export default function HomePage() {
         members: temperatures.length,
         temperatureLow: quantile(temperatures, 0.1),
         temperatureHigh: quantile(temperatures, 0.9),
-        rainChance: probability(precipitation, value => value > 0.1),
+        precipitationChance: probability(precipitation, value => value > 0.1),
         snowChance: probability(snowfall, value => value > 0.1),
         freezingChance: probability(temperatures, value => value <= 0),
       };
     }).filter((row): row is NonNullable<typeof row> => row !== null && row.members > 0);
   }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
-  const selectedRain = forecast?.hourly.precipitation[selectedForecastIndex];
+  const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
   const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
   const selectedSnow = forecast?.hourly.snowfall[selectedForecastIndex];
   const selectedCloud = forecast?.hourly.cloud_cover[selectedForecastIndex];
@@ -457,7 +463,7 @@ export default function HomePage() {
                 return <article className={styles.ensembleModel} key={model.id}>
                   <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span></div>
                   <div className={styles.ensembleStats}>
-                    <div><span>Rain chance</span><strong>{chance(model.rainChance)}</strong></div>
+                    <div><span>Precipitation chance</span><strong>{chance(model.precipitationChance)}</strong></div>
                     <div><span>Snow chance</span><strong>{chance(model.snowChance)}</strong></div>
                     <div><span>Below 0°C</span><strong>{chance(model.freezingChance)}</strong></div>
                     <div><span>Temperature · P10–P90</span><strong>{temperatureBand}</strong></div>
