@@ -20,7 +20,7 @@ function values(series: Series | undefined, key: string): (number | null)[] {
 function firstFinite(series: Series | undefined, key: string): number | null {
   return values(series, key).find(v => v != null) ?? null;
 }
-function fmt(value: number | null, unit = "", digits = 1) {
+function fmt(value: number | null | undefined, unit = "", digits = 1) {
   return value == null ? "—" : value.toFixed(digits) + unit;
 }
 function urlFor(base: string, point: Point, params: Record<string, string>) {
