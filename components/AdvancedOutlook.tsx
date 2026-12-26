@@ -32,13 +32,13 @@ function useData(key: string, url: string, enabled = true) {
   return useQuery({ queryKey: ["morocco-wx-intelligence", key, url], queryFn: ({ signal }) => readApi(url, signal), enabled, staleTime: 30 * 60 * 1000, gcTime: 2 * 60 * 60 * 1000, retry: 1, refetchOnWindowFocus: false });
 }
 const panelStyle: CSSProperties = { border: "1px solid #263d4d", borderRadius: 10, padding: 13, background: "#0e1e2b", marginTop: 12, color: "#dce9f1" };
-const gridStyle: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: 8, marginTop: 10 };
-const tileStyle: React.CSSProperties = { background: "#142838", borderRadius: 7, padding: 9, minWidth: 0 };
-const labelStyle: React.CSSProperties = { display: "block", fontSize: 10, color: "#8ea6b7", marginBottom: 5 };
-const valueStyle: React.CSSProperties = { display: "block", fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" };
-const noteStyle: React.CSSProperties = { color: "#8ea6b7", fontSize: 10, lineHeight: 1.5, margin: "9px 0 0" };
-const titleStyle: React.CSSProperties = { display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 700 };
-const statusStyle: React.CSSProperties = { fontSize: 9, color: "#60cbd7", letterSpacing: ".06em" };
+const gridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(112px,1fr))", gap: 8, marginTop: 10 };
+const tileStyle: CSSProperties = { background: "#142838", borderRadius: 7, padding: 9, minWidth: 0 };
+const labelStyle: CSSProperties = { display: "block", fontSize: 10, color: "#8ea6b7", marginBottom: 5 };
+const valueStyle: CSSProperties = { display: "block", fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" };
+const noteStyle: CSSProperties = { color: "#8ea6b7", fontSize: 10, lineHeight: 1.5, margin: "9px 0 0" };
+const titleStyle: CSSProperties = { display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 700 };
+const statusStyle: CSSProperties = { fontSize: 9, color: "#60cbd7", letterSpacing: ".06em" };
 
 function Tile({ label, value }: { label: string; value: string }) {
   return <div style={tileStyle}><span style={labelStyle}>{label}</span><strong style={valueStyle}>{value}</strong></div>;
