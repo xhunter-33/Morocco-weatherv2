@@ -241,7 +241,6 @@ export default function HomePage() {
       const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
       map.getCanvas().style.cursor = features.length ? "pointer" : "";
     });
-    });
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };
   }, []);
