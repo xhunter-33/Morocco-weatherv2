@@ -55,10 +55,12 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
       latitude: locations.map(x => x.latitude).join(","),
       longitude: locations.map(x => x.longitude).join(","),
       hourly: "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,weather_code",
-      forecast_days: "2", models: "ecmwf_ifs_hres", timezone: "GMT",
+      forecast_days: "2", timezone: "GMT",
     });
     try {
-      const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), { signal });
+      const timeoutSignal = AbortSignal.timeout(15000);
+      const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+      const response = await fetch("https://api.open-meteo.com/v1/ecmwf?" + params.toString(), { signal: requestSignal });
       const payload = await response.json() as ApiPayload & { error?: boolean; reason?: string };
       if (!response.ok || !payload || (Array.isArray(payload) ? false : payload.error)) throw new Error((Array.isArray(payload) ? "" : payload.reason) || "National forecast request failed (" + response.status + ").");
       const records = Array.isArray(payload) ? payload : [payload];
