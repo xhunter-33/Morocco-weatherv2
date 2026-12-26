@@ -202,11 +202,11 @@ export default function HomePage() {
   const firstIndex = Math.max(0, rawFirstIndex);
   const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
   const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
-  const precipitationChartRows = useMemo(() => visibleHourIndices.slice(0, 24).map(index => ({
+  const precipitationChartRows = useMemo(() => forecast?.hourly.time ? visibleHourIndices.slice(0, 24).map(index => ({
     index,
-    amount: forecast?.hourly.precipitation[index] ?? null,
-    time: forecast?.hourly.time[index] ?? "",
-  })), [visibleHourIndices, forecast?.hourly.precipitation, forecast?.hourly.time]);
+    amount: forecast.hourly.precipitation[index] ?? null,
+    time: forecast.hourly.time[index] ?? "",
+  })) : [], [visibleHourIndices, forecast?.hourly.precipitation, forecast?.hourly.time]);
   const precipitationChartMax = Math.max(0.1, ...precipitationChartRows.map(row => row.amount ?? 0));
   const hourLabels = useMemo(() => visibleHourIndices.map(i => {
     if (!forecast) return "--:--";
@@ -539,7 +539,7 @@ export default function HomePage() {
           <section className={styles.precipChartPanel} aria-label="Hourly precipitation analysis">
             <div className={styles.precipChartHeading}><strong>Hourly precipitation</strong><span>FIRST 24 HOURS · {rainUnit === "in" ? "IN" : "MM"}</span></div>
             {precipitationChartRows.length ? <div className={styles.precipBars} role="img" aria-label={"Hourly precipitation totals. Maximum in this view: " + rainValue(precipitationChartMax)}>
-              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.time} title={row.time.slice(11, 16) + " · " + (row.amount == null ? "Unavailable" : rainValue(row.amount))}>
+              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.index} title={row.time.slice(11, 16) + " · " + (row.amount == null ? "Unavailable" : rainValue(row.amount))}>
                 <div className={styles.precipBarTrack}><span style={{ height: Math.max((row.amount ?? 0) > 0 ? 4 : 0, (row.amount ?? 0) / precipitationChartMax * 100) + "%" }}/></div>
                 <small>{row.time.slice(11, 13)}</small>
               </div>)}
