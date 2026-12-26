@@ -10,6 +10,7 @@ const context = await browser.newContext({
   deviceScaleFactor: 1,
   isMobile: true,
   hasTouch: true,
+  serviceWorkers: "block",
   permissions: ["geolocation"],
   geolocation: { latitude: 33.25, longitude: -8.5 },
 });
