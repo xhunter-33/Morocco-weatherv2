@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useUpperAirDiagnostics } from "../helpers/useEcmwfForecast";
 import styles from "./UpperAirPanel.module.css";
 
@@ -15,7 +15,22 @@ export default function UpperAirPanel({
   longitude: number;
   selectedTime?: string;
 }) {
-  const query = useUpperAirDiagnostics(latitude, longitude);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const query = useUpperAirDiagnostics(latitude, longitude, enabled);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || enabled) return;
+    if (typeof IntersectionObserver === "undefined") { setEnabled(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setEnabled(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "250px 0px" });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [enabled]);
   const selected = useMemo(() => {
     const times = query.data?.time;
     if (!selectedTime || !times?.length) return -1;
@@ -32,11 +47,12 @@ export default function UpperAirPanel({
   const read = (key: keyof Omit<NonNullable<typeof data>, "time">) =>
     selected >= 0 ? data?.[key][selected] ?? null : null;
 
-  return <section className={styles.panel} aria-label="Upper-air atmospheric analysis">
+  return <section ref={panelRef} className={styles.panel} aria-label="Upper-air atmospheric analysis">
     <div className={styles.heading}>
       <div><strong>Upper-air laboratory</strong><span>ECMWF IFS 0.25° · PRESSURE-LEVEL GUIDANCE</span></div>
-      <span className={styles.status}>{query.isLoading ? "LOADING" : query.isError ? "UNAVAILABLE" : data ? "MODEL DATA" : "WAITING"}</span>
+      <span className={styles.status}>{!enabled ? "ON DEMAND" : query.isLoading ? "LOADING" : query.isError ? "UNAVAILABLE" : data ? "MODEL DATA" : "WAITING"}</span>
     </div>
+    {!enabled && <p className={styles.message}>Upper-air fields load when this panel approaches the screen, keeping the initial map lighter.</p>}
     {query.isLoading && <p className={styles.message}>Loading pressure-level fields…</p>}
     {query.isError && <p className={styles.message}>Upper-air fields are temporarily unavailable. Surface forecasts remain separate and unaffected.</p>}
     {data && selected < 0 && <p className={styles.message}>No upper-air time within three hours of the selected forecast hour.</p>}
