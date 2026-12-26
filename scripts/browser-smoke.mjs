@@ -106,7 +106,7 @@ try {
   console.log("PASS rain map layer resolves to a real ECMWF grid file");
 
   const timelineLayout = await legendPanel.locator('[class*="timeline"]').evaluate(node => getComputedStyle(node).flexDirection);
-  const forecastDayRows = legendPanel.locator('[class*="day"]');
+  const forecastDayRows = legendPanel.locator('[class*="hours"]');
   if (timelineLayout !== "column" || await forecastDayRows.count() < 2) {
     throw new Error("Forecast days are not displayed as separate stacked day rows");
   }
