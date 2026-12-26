@@ -166,13 +166,13 @@ export default function AdvancedOutlook({ point, selectedTime, timezone, cape, c
   const flood = useData("flood", floodUrl, enabled);
   const seasonalUrl = urlFor("https://seasonal-api.open-meteo.com/v1/seasonal", point, {
     hourly: "precipitation",
-    daily: "temperature_2m_mean,snowfall_mean",
+    daily: "temperature_2m_mean,snowfall_sum",
     forecast_days: "46", timezone: "auto", models: "ecmwf_ec46",
   });
   const seasonal = useData("seasonal-ec46", seasonalUrl, enabled);
   const historyUrl = urlFor("https://previous-runs-api.open-meteo.com/v1/forecast", point, {
     hourly: "temperature_2m_previous_day1,precipitation_previous_day1,wind_speed_10m_previous_day1",
-    models: "ecmwf_ifs_hres", past_days: "7", forecast_days: "7", timezone: "auto",
+    models: "ecmwf_ifs", past_days: "7", forecast_days: "7", timezone: "auto",
   });
   const history = useData("previous-runs", historyUrl, enabled);
 
@@ -214,7 +214,7 @@ export default function AdvancedOutlook({ point, selectedTime, timezone, cape, c
   const dischargeP75 = valueAt(flood.data?.daily, "river_discharge_p75", floodIndex);
   const dischargeMax = valueAt(flood.data?.daily, "river_discharge_max", floodIndex);
   const seasonalTemp = valueAt(seasonal.data?.daily, "temperature_2m_mean", seasonalDayIndex);
-  const seasonalSnow = valueAt(seasonal.data?.daily, "snowfall_mean", seasonalDayIndex);
+  const seasonalSnow = valueAt(seasonal.data?.daily, "snowfall_sum", seasonalDayIndex);
   // EC46 precipitation is six-hourly: require all four intervals for a complete 24-hour sum.
   const seasonalRain24 = sumWindow(seasonal.data?.hourly, "precipitation", seasonalHourIndex, 4);
   const historyTemp = valueAt(history.data?.hourly, "temperature_2m_previous_day1", historyIndex);
@@ -279,7 +279,7 @@ export default function AdvancedOutlook({ point, selectedTime, timezone, cape, c
       <State loading={seasonal.isLoading} error={seasonal.isError} empty={seasonal.isSuccess && seasonalTemp == null && seasonalRain24 == null && seasonalSnow == null}/>
       {seasonal.data && (seasonalDayIndex >= 0 || seasonalHourIndex >= 0) && <div style={gridStyle}>
         <Tile label="Daily mean temperature" value={fmt(seasonalTemp, " °C")}/>
-        <Tile label="Snowfall mean" value={fmt(seasonalSnow, " cm")}/>
+        <Tile label="Daily snowfall total" value={fmt(seasonalSnow, " cm")}/>
         <Tile label="Precipitation · next 24h" value={fmt(seasonalRain24, " mm")}/>
       </div>}
       <p style={noteStyle}>EC46 is a broad 46-day outlook at about 36 km. Precipitation is summed from four six-hour intervals; this is not a high-resolution local daily forecast and is not bias-corrected.</p>
