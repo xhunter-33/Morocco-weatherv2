@@ -1,4 +1,4 @@
-const CACHE_NAME = "morocco-weather-shell-v1";
+const CACHE_NAME = "morocco-weather-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -42,11 +42,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request);
-      const network = fetch(request).then((response) => {
-        if (response.ok) cache.put(request, response.clone());
+      try {
+        const response = await fetch(request, { cache: "no-cache" });
+        if (response.ok) await cache.put(request, response.clone());
         return response;
-      }).catch(() => cached || Response.error());
-      return cached || network;
+      } catch {
+        return cached || Response.error();
+      }
     })());
   }
 });
