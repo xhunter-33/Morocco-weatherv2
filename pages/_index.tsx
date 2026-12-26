@@ -839,7 +839,8 @@ export default function HomePage() {
             freezingLevel={selectedFreezingLevel.value}
             rain={selectedRain}
             gust={selectedGust}
-          />          </React.Suspense>
+          />
+          </React.Suspense>
 
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
