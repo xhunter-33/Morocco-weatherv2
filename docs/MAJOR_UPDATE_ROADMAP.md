@@ -18,6 +18,8 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 
 - Runtime validation of upstream forecast payloads and aligned hourly/daily series.
 - Request cancellation, timeouts, query caching and graceful error states.
+- Specialist panels use React.lazy/Suspense boundaries and separate cacheable chunks for heavy dependencies (MapLibre, React, Open-Meteo weather-grid, TanStack Query and icons).
+- CI runs geographic regression tests (Polygon/MultiPolygon, holes, edges, invalid payloads and fallback) plus live seasonal and previous-runs API contract smoke tests.
 - WMO weather-code icons for current, hourly and daily forecasts.
 - Forecast date/time display preserves the selected location's local forecast clock independently of the device timezone.
 - Map timeline supports Play/Pause playback, advancing the selected model frame and point forecast together.
