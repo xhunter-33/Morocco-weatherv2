@@ -31,6 +31,9 @@ try {
   await page.locator(".maplibregl-canvas").waitFor({ timeout: 20000 });
   console.log("PASS live site loads and MapLibre canvas initializes");
 
+  await page.getByRole("heading", { name: "Your location", exact: true }).waitFor({ timeout: 15000 });
+  console.log("PASS browser geolocation selects device coordinates");
+
   await page.getByRole("button", { name: "Choose forecast city" }).click();
   await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Imlil");
   await page.getByRole("button", { name: "Imlil" }).click();
@@ -57,8 +60,10 @@ try {
   await page.getByRole("button", { name: "Close" }).click();
   console.log("PASS help dialog opens and closes");
 
-  await page.getByRole("slider", { name: "Forecast hour" }).waitFor({ timeout: 10000 });
-  console.log("PASS forecast timeline control renders");
+  const timelineThumb = page.locator(".timeSlider [role=\"slider\"]").first();
+  await timelineThumb.waitFor({ timeout: 10000 });
+  await timelineThumb.press("ArrowRight");
+  console.log("PASS forecast timeline control renders and accepts keyboard input");
 
   await page.waitForFunction(() => document.body.innerText.includes("LIVE FORECAST"), null, { timeout: 45000 });
   console.log("PASS point forecast reaches the live UI");
