@@ -556,18 +556,21 @@ export default function HomePage() {
 
     const sourceUrl = "om://https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json?time_step=valid_times_" + validIndex + "&variable=" + encodeURIComponent(variable) + "&interpolation=linear" + (baseMapStyle === "satellite" ? "&dark=true" : "");
     try {
-      // Hide the previous frame while the source switches, so stale weather is never
-      // left visible if the new grid cannot be loaded.
-      hideWeatherLayer();
+      // Keep the last successfully rendered frame visible while MapLibre fetches
+      // the next ECMWF grid tiles. Hiding it here creates a guaranteed blank-map
+      // interval on every hour/layer change, especially on mobile connections.
       const existing = map.getSource(sourceId) as { setUrl?: (url: string) => void } | undefined;
-      if (existing?.setUrl) existing.setUrl(sourceUrl);
-      else {
-        if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (existing?.setUrl) {
+        existing.setUrl(sourceUrl);
+        if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "visible");
+      } else {
+        // Only the first frame (or a source implementation without setUrl) needs
+        // a source creation. Do not tear down a valid source during normal updates.
+        if (existing && map.getLayer(layerId)) map.removeLayer(layerId);
         if (existing) map.removeSource(sourceId);
         map.addSource(sourceId, { type: "raster", url: sourceUrl, tileSize: 256 });
         map.addLayer({ id: layerId, type: "raster", source: sourceId, layout: { visibility: "visible" }, paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 } });
       }
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "visible");
       setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + selectedLayer.unit + " · " + variable);
     } catch (error) {
       hideWeatherLayer();
