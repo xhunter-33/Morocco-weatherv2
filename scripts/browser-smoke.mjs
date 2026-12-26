@@ -248,11 +248,11 @@ try {
     return !!panel && (panel.querySelectorAll('[class*="ensembleModel"]').length > 0 ||
       /temporarily unavailable|No matching ensemble time/i.test(panel.textContent ?? ""));
   }, null, { timeout: 45000 });
-  const ensembleRows = ensemblePanel.locator('[class*="ensembleModel"]');
+  const ensembleRows = ensemblePanel.locator('article[class*="ensembleModel"]');
   if (await ensembleRows.count() > 0) {
     const firstEnsembleRow = await ensembleRows.first().textContent() ?? "";
     if (!firstEnsembleRow.includes("Rain next 24h") || !firstEnsembleRow.includes("Snow next 24h")) {
-      throw new Error("Ensemble outlook is missing separate rain and snow accumulation guidance");
+      throw new Error("Ensemble outlook is missing separate rain and snow accumulation guidance: " + firstEnsembleRow);
     }
     console.log("PASS ensemble panel exposes separate rain and snowfall accumulation probabilities");
   } else {
