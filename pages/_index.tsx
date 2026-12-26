@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
-import { omProtocol } from "@openmeteo/weather-map-layer";
+import { omProtocol, variableAvailable } from "@openmeteo/weather-map-layer";
 maplibregl.addProtocol("om", omProtocol);
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -133,17 +133,6 @@ function weatherIcon(code: number | null, size = 15) {
   if ([71, 73, 75, 77, 85, 86].includes(code)) return <CloudSnow size={size}/>;
   if ([95, 96, 99].includes(code)) return <CloudLightning size={size}/>;
   return <Cloud size={size}/>;
-}
-
-function isWeatherGridVariableAvailable(variable: string, available: string[]): boolean {
-  if (available.includes(variable)) return true;
-  // The OM-file reader derives these fields from their stored source variables.
-  if (variable === "wind_speed_10m") {
-    return available.includes("wind_u_component_10m") && available.includes("wind_v_component_10m");
-  }
-  if (variable === "snowfall") return available.includes("snowfall_water_equivalent");
-  if (variable === "rain") return available.includes("precipitation") && available.includes("snowfall_water_equivalent");
-  return false;
 }
 
 function forecastLocalDate(value: string): Date {
@@ -559,7 +548,7 @@ export default function HomePage() {
     }
 
     const variable = selectedLayer.mapVariable;
-    if (!isWeatherGridVariableAvailable(variable, weatherGridVariables)) {
+    if (!variableAvailable(variable, new Set(weatherGridVariables))) {
       hideWeatherLayer();
       setWeatherMapStatus("ECMWF grid does not publish " + variable + " for this run");
       return;
