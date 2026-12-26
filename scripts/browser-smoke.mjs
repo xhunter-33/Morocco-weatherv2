@@ -223,8 +223,8 @@ try {
   await comparisonPanel.scrollIntoViewIfNeeded();
   await comparisonPanel.getByText("Six-model comparison", { exact: true }).waitFor({ timeout: 10000 });
   await page.waitForFunction(() => {
-    const panel = document.querySelector('[aria-label="Deterministic model comparison"]');
-    return !!panel && (panel.querySelectorAll('[class*="dataRow"]').length > 0 || /temporarily unavailable/i.test(panel.textContent ?? ""));
+    const panels = Array.from(document.querySelectorAll('[aria-label="Deterministic model comparison"]'));
+    return panels.some(panel => panel.querySelectorAll('[class*="dataRow"]').length > 0 || /temporarily unavailable/i.test(panel.textContent ?? ""));
   }, null, { timeout: 40000 });
   console.log("PASS six-model comparison panel renders with available model rows or graceful error state");
 
