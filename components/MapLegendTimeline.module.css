@@ -5,13 +5,13 @@
 .legendHeading span{font:9px ui-monospace,monospace;color:#a9bec7}
 .gradient{height:9px;border-radius:99px;box-shadow:inset 0 0 0 1px #ffffff24}
 .ticks{position:relative;height:13px;margin-top:6px;color:#b6c6cd;font:8px ui-monospace,monospace}.tick{position:absolute;top:0;white-space:nowrap;transform:translateX(-50%)}.tick[data-edge="start"]{transform:translateX(0)}.tick[data-edge="end"]{transform:translateX(-100%)}
-.timeline{display:flex;gap:12px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#637d87 transparent;padding:1px 1px 5px}
-.day{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:7px}
-.dayLabel{font-size:9px;white-space:nowrap;color:#d8e6e9}
-.hours{display:flex;gap:3px}
+.timeline{display:flex;flex-direction:column;gap:5px;min-width:0;max-height:108px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#637d87 transparent;padding:1px 1px 3px}
+.day{flex:0 0 auto;min-width:0;display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px}
+.dayLabel{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d8e6e9}
+.hours{display:flex;gap:3px;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#637d87 transparent;padding:1px 1px 3px}
 .hours button{width:28px;height:29px;flex:none;border:1px solid #425965;border-radius:6px;background:#203642;color:#c5d3d9;font:9px ui-monospace,monospace;cursor:pointer}
 .hours button:hover{background:#2b4b57;border-color:#78a9a8;color:#fff}
 .hours button.hourSelected{background:#3a6966;border-color:#9ad4c7;color:#fff;box-shadow:inset 0 0 0 1px #a6d8cb}
 .empty{font-size:9px;color:#a9bbc4;align-self:center}
-@media(max-width:900px){.panel{grid-template-columns:1fr;gap:9px;padding:9px 10px}.legend{padding:0 0 8px;border-right:0;border-bottom:1px solid #3a505c}.legendHeading{margin-bottom:6px}.gradient{height:7px}.timeline{gap:10px}}
+@media(max-width:900px){.panel{grid-template-columns:1fr;gap:9px;padding:9px 10px}.legend{padding:0 0 8px;border-right:0;border-bottom:1px solid #3a505c}.legendHeading{margin-bottom:6px}.gradient{height:7px}.timeline{max-height:108px}.day{grid-template-columns:78px minmax(0,1fr);gap:7px}}
 @media(max-width:680px){.panel{left:8px;right:8px;bottom:8px;padding:8px;border-radius:11px}.hours button{width:27px;height:28px}.dayLabel{font-size:8px}.legendHeading strong{font-size:9px}.ticks{font-size:7px}}
