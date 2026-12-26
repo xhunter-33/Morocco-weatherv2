@@ -62,7 +62,7 @@ const baseHourly = [
 const diagnosticVariables: Record<ForecastModel, string[]> = {
   // Native fields documented for ECMWF IFS HRES. Other diagnostics are
   // supplied separately by the explicitly labelled GFS fallback query.
-  ecmwf_ifs_hres: ["cape", "visibility"],
+  ecmwf_ifs_hres: ["cape", "convective_inhibition", "visibility"],
   ncep_gfs_global: ["cape", "convective_inhibition", "lifted_index", "freezing_level_height", "visibility"],
   icon_global: [],
   ukmo_global_deterministic_10km: [],
