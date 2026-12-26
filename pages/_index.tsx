@@ -350,7 +350,6 @@ export default function HomePage() {
   }, [ensembleRows]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
-  const selectedPrecipitation = forecast?.hourly.precipitation[selectedForecastIndex];
   const selectedWind = forecast?.hourly.wind_speed_10m[selectedForecastIndex];
   const selectedSnow = forecast?.hourly.snowfall[selectedForecastIndex];
   const selectedCloud = forecast?.hourly.cloud_cover[selectedForecastIndex];
@@ -398,7 +397,7 @@ export default function HomePage() {
   const selectedVisibility = getDiagnostic("visibility");
   const diagnosticText = (reading: ReturnType<typeof getDiagnostic>, format: (value: number) => string) =>
     reading.value == null ? (reading.pending ? t("Loading…") : t("No data")) : format(reading.value);
-  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedPrecipitation : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
+  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   // Display the model value directly after rounding; do not invent an
   // uncertainty interval that the forecast provider did not supply.
   const tempValue = (v: number) => {
