@@ -16,10 +16,20 @@ const context = await browser.newContext({
 const page = await context.newPage();
 const pageErrors = [];
 const tileResponses = [];
+const forecastResponses = [];
+const requestFailures = [];
 page.on("pageerror", error => pageErrors.push(error.message));
+page.on("requestfailed", request => {
+  if (request.url().includes("open-meteo.com")) {
+    requestFailures.push({ url: request.url(), error: request.failure()?.errorText });
+  }
+});
 page.on("response", response => {
   if (response.url().includes("server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map")) {
     tileResponses.push({ status: response.status(), url: response.url() });
+  }
+  if (response.url().includes("open-meteo.com")) {
+    forecastResponses.push({ status: response.status(), url: response.url() });
   }
 });
 
@@ -65,7 +75,15 @@ try {
   await timelineThumb.press("ArrowRight");
   console.log("PASS forecast timeline control renders and accepts keyboard input");
 
-  await page.waitForFunction(() => document.body.innerText.includes("LIVE FORECAST"), null, { timeout: 45000 });
+  const status = page.locator("[class*=\"topMeta\"] strong").first();
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[class*="topMeta"] strong');
+    return !!node && node.textContent?.trim() !== "CONNECTING";
+  }, null, { timeout: 65000 });
+  const forecastStatus = (await status.textContent())?.trim();
+  if (forecastStatus !== "LIVE FORECAST") {
+    throw new Error(`Point forecast did not reach live state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
+  }
   console.log("PASS point forecast reaches the live UI");
 
   await page.waitForTimeout(2500);
