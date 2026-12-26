@@ -296,6 +296,7 @@ export default function HomePage() {
   const selectedHumidity = forecast?.hourly.relative_humidity_2m[selectedForecastIndex];
   const selectedDewPoint = forecast?.hourly.dew_point_2m[selectedForecastIndex];
   const selectedGust = forecast?.hourly.wind_gusts_10m[selectedForecastIndex];
+  const selectedUvIndex = forecast?.hourly.uv_index[selectedForecastIndex];
   type DiagnosticKey = "cape" | "convective_inhibition" | "lifted_index" | "freezing_level_height" | "visibility";
   const diagnosticTime = forecast?.hourly.time[selectedForecastIndex];
   const supplementalIndex = useMemo(() => {
@@ -349,7 +350,7 @@ export default function HomePage() {
   const dailyRows = useMemo(() => forecast?.daily.time.slice(0, 5).map((date, i) => {
     const dayHours = forecast.hourly.time.map((time, index) => time.slice(0, 10) === date ? index : -1).filter(index => index >= 0);
     const noonIndex = dayHours.find(index => forecast.hourly.time[index].slice(11, 13) === "12") ?? dayHours[0];
-    return { date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i], weatherCode: noonIndex == null ? null : forecast.hourly.weather_code[noonIndex] };
+    return { date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i], sunrise: forecast.daily.sunrise[i], sunset: forecast.daily.sunset[i], uvMax: forecast.daily.uv_index_max[i], weatherCode: noonIndex == null ? null : forecast.hourly.weather_code[noonIndex] };
   }) ?? [], [forecast?.daily, forecast?.hourly.time, forecast?.hourly.weather_code]);
   const requestLocation = () => {
     setLocationError("");
@@ -606,6 +607,7 @@ export default function HomePage() {
           <div className={styles.panelDivider}/>
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>{t("Next 5 days")}</h2></div><span className={styles.smallMuted}>{forecast ? activeForecastModel.label : "NO DATA"}</span></div>
           <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{forecastLocalDate(day.date).toLocaleDateString([], { timeZone: "UTC", weekday: "short" })}</strong><span className={styles.dayIcon}>{weatherIcon(day.weatherCode ?? null, 17)}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm precipitation` : t("Low precipitation")}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
+           {dailyRows[0] && <div className={styles.modelNote}>Today · Sunrise {dailyRows[0].sunrise?.slice(11, 16) ?? "—"} · Sunset {dailyRows[0].sunset?.slice(11, 16) ?? "—"} · Maximum UV {dailyRows[0].uvMax == null ? "—" : dailyRows[0].uvMax.toFixed(1)}</div>}
           <div className={styles.panelFootnote}><span className={styles.infoMark}>i</span><span>{forecast ? "Live point forecasts are from the selected global model via Open-Meteo. The map precipitation overlay uses ECMWF IFS model grid data. It is a forecast, not live radar." : `Waiting for ${activeForecastModel.label} data. No sample values are being presented as a real forecast.`}</span></div>
           </section>
           <section className={styles.atmospherePanel} aria-label="Atmospheric diagnostics">
@@ -614,6 +616,7 @@ export default function HomePage() {
               <div><span>{t("Sea-level pressure")}</span><strong>{selectedPressure == null ? "—" : `${Math.round(selectedPressure)} hPa`}</strong></div>
               <div><span>{t("Relative humidity")}</span><strong>{selectedHumidity == null ? "—" : `${Math.round(selectedHumidity)}%`}</strong></div>
               <div><span>{t("Dew point")}</span><strong>{selectedDewPoint == null ? "—" : `${selectedDewPoint.toFixed(1)} °C`}</strong></div>
+              <div><span>UV index</span><strong>{selectedUvIndex == null ? "—" : selectedUvIndex.toFixed(1)}</strong></div>
               <div><span>CAPE</span><strong>{diagnosticText(selectedCape, value => `${Math.round(value)} J/kg`)}</strong><small>{selectedCape.source}</small></div>
               <div><span>CIN</span><strong>{diagnosticText(selectedCin, value => `${Math.round(value)} J/kg`)}</strong><small>{selectedCin.source}</small></div>
               <div><span>{t("Lifted index")}</span><strong>{diagnosticText(selectedLiftedIndex, value => `${value.toFixed(1)} K`)}</strong><small>{selectedLiftedIndex.source}</small></div>
