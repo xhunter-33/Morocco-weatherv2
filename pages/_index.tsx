@@ -184,7 +184,7 @@ export default function HomePage() {
   const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
-  const [locationStatus, setLocationStatus] = useState("Finding your location…");
+  const [locationStatus, setLocationStatus] = useState("Choose a city or use your location");
   const [locationError, setLocationError] = useState("");
   const [layer, setLayer] = useState<Layer>("temperature");
   const [layerPickerOpen, setLayerPickerOpen] = useState(false);
@@ -398,7 +398,7 @@ export default function HomePage() {
   const selectedVisibility = getDiagnostic("visibility");
   const diagnosticText = (reading: ReturnType<typeof getDiagnostic>, format: (value: number) => string) =>
     reading.value == null ? (reading.pending ? t("Loading…") : t("No data")) : format(reading.value);
-  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedRain : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
+  const selectedValue = layer === "temperature" ? selectedTemp : layer === "precipitation" ? selectedPrecipitation : layer === "wind" ? selectedWind : layer === "snow" ? selectedSnow : selectedCloud;
   // Display the model value directly after rounding; do not invent an
   // uncertainty interval that the forecast provider did not supply.
   const tempValue = (v: number) => {
@@ -462,14 +462,21 @@ export default function HomePage() {
           const response = await fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: requestSignal });
           if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
           const data = await response.json();
-          const validTimes = Array.isArray(data.valid_times)
-            ? data.valid_times.filter((value: unknown): value is string => typeof value === "string")
-            : [];
-          if (!validTimes.length) throw new Error("Weather grid metadata did not include valid times");
+          const rawValidTimes: unknown = data.valid_times;
+          if (!Array.isArray(rawValidTimes) || !rawValidTimes.length ||
+              !rawValidTimes.every((value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value))) ||
+              new Set(rawValidTimes).size !== rawValidTimes.length) {
+            throw new Error("Weather grid metadata contains missing, invalid or duplicate valid times");
+          }
+          const rawVariables: unknown = data.variables;
+          if (!Array.isArray(rawVariables) || !rawVariables.length ||
+              !rawVariables.every((value: unknown) => typeof value === "string")) {
+            throw new Error("Weather grid metadata did not include valid variable names");
+          }
           if (cancelled) return;
-          setWeatherValidTimes(validTimes);
-          setWeatherGridVariables(Array.isArray(data.variables) ? data.variables.filter((value: unknown): value is string => typeof value === "string") : []);
-          setWeatherMapStatus("ECMWF grid ready");
+          setWeatherValidTimes(rawValidTimes);
+          setWeatherGridVariables(rawVariables);
+          setWeatherMapStatus("ECMWF grid metadata ready");
           return;
         } catch (error) {
           if (controller.signal.aborted || cancelled) return;
@@ -487,11 +494,6 @@ export default function HomePage() {
       cancelled = true;
       controller.abort();
     };
-  }, []);
-
-  useEffect(() => {
-    if (typeof navigator !== "undefined" && "geolocation" in navigator) requestLocation();
-    else setLocationStatus("Choose a city");
   }, []);
 
   useEffect(() => {
