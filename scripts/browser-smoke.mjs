@@ -205,7 +205,7 @@ try {
   await upperAirPanel.getByText("500 hPa geopotential height", { exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS lazy-loaded ECMWF upper-air panel renders pressure-level diagnostics");
 
-  const comparisonPanel = page.locator('[aria-label="Deterministic model comparison"]');
+  const comparisonPanel = page.locator('[aria-label="Deterministic model comparison"]').first();
   await comparisonPanel.scrollIntoViewIfNeeded();
   await comparisonPanel.getByText("Six-model comparison", { exact: true }).waitFor({ timeout: 10000 });
   await page.waitForFunction(() => {
