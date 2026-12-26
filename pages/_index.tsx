@@ -16,6 +16,7 @@ import { Slider } from "../components/Slider";
 import ForecastAccuracy from "../components/ForecastAccuracy";
 import ModelComparison from "../components/ModelComparison";
 import AirQualityPanel from "../components/AirQualityPanel";
+import AdvancedOutlook from "../components/AdvancedOutlook";
 import UpperAirPanel from "../components/UpperAirPanel";
 import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
@@ -833,6 +834,16 @@ export default function HomePage() {
           <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
           <ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
           <AirQualityPanel key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} />
+          <AdvancedOutlook
+            key={`advanced-${place.coords[1]}-${place.coords[0]}`}
+            point={{ latitude: place.coords[1], longitude: place.coords[0], name: place.name, elevation: forecast?.elevation }}
+            cape={selectedCape.value}
+            cin={selectedCin.value}
+            liftedIndex={selectedLiftedIndex.value}
+            freezingLevel={selectedFreezingLevel.value}
+            rain={selectedRain}
+            gust={selectedGust}
+          />
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Morocco official observation network">
