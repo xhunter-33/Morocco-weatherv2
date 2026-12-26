@@ -171,8 +171,14 @@ try {
   await selects.nth(3).click();
   await page.getByRole("option", { name: /Fahrenheit/ }).click();
   await settings.getByRole("button", { name: "Reset all preferences" }).click();
+  const resetLanguage = (await selects.nth(0).textContent()) ?? "";
+  const resetTheme = (await selects.nth(2).textContent()) ?? "";
+  const resetTemperature = (await selects.nth(3).textContent()) ?? "";
+  if (!resetLanguage.includes("English") || !resetTheme.includes("Dark") || !resetTemperature.includes("Celsius")) {
+    throw new Error("Reset all preferences did not restore language, theme and temperature units");
+  }
   await settings.getByRole("button", { name: "Close" }).click();
-  console.log("PASS settings dialog, unit selection and reset");
+  console.log("PASS settings dialog, unit selection and complete preference reset");
   await captureRuntime("settings");
 
   await page.getByRole("button", { name: "Help and guide" }).click();
@@ -212,6 +218,15 @@ try {
   }
   console.log("PASS point forecast reaches the ready UI");
   await captureRuntime("live forecast");
+
+  await layerTrigger.click();
+  await page.getByRole("button", { name: /Temperature.*°C/ }).click();
+  const displayedTemperature = (await page.locator('[class*="readingMain"] strong').textContent())?.trim() ?? "";
+  if (!/^-?\\d+°C$/.test(displayedTemperature)) {
+    throw new Error("Temperature display must show the rounded model value without an invented uncertainty band: " + displayedTemperature);
+  }
+  console.log("PASS temperature display shows the model value without a fabricated ±1° range");
+
 
   const upperAirPanel = page.locator('[aria-label="Upper-air atmospheric analysis"]');
   await upperAirPanel.scrollIntoViewIfNeeded();
