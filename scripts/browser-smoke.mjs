@@ -105,6 +105,11 @@ try {
   }
   console.log("PASS rain map layer resolves to a real ECMWF grid file");
 
+  const timelineLayout = await legendPanel.locator('[class*="timeline"]').evaluate(node => getComputedStyle(node).flexDirection);
+  const forecastDayRows = legendPanel.locator('[class*="day"]');
+  if (timelineLayout !== "column" || await forecastDayRows.count() < 2) {
+    throw new Error("Forecast days are not displayed as separate stacked day rows");
+  }
   const firstDayHours = legendPanel.locator('[class*="hours"] button');
   await firstDayHours.nth(1).waitFor({ timeout: 10000 });
   const selectedHourLabel = await firstDayHours.nth(1).getAttribute("aria-label");
