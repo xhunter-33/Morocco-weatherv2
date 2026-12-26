@@ -208,6 +208,7 @@ export default function HomePage() {
     time: forecast.hourly.time[index] ?? "",
   })) : [], [visibleHourIndices, forecast?.hourly.precipitation, forecast?.hourly.time]);
   const precipitationChartMax = Math.max(0.1, ...precipitationChartRows.map(row => row.amount ?? 0));
+  const hasPrecipitationChartValues = precipitationChartRows.some(row => row.amount != null);
   const hourLabels = useMemo(() => visibleHourIndices.map(i => {
     if (!forecast) return "--:--";
     const [hours, minutes] = forecast.hourly.time[i].slice(11, 16).split(":").map(Number);
@@ -538,12 +539,12 @@ export default function HomePage() {
           <div className={styles.timeReadings}><span><CloudRain size={14}/> Rain <strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></span><span><CloudSnow size={14}/> Snow <strong>{selectedSnow == null ? "—" : `${selectedSnow.toFixed(1)} cm`}</strong></span><span><Wind size={14}/> Wind <strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></span></div>
           <section className={styles.precipChartPanel} aria-label="Hourly precipitation analysis">
             <div className={styles.precipChartHeading}><strong>Hourly precipitation</strong><span>FIRST 24 HOURS · {rainUnit === "in" ? "IN" : "MM"}</span></div>
-            {precipitationChartRows.length ? <div className={styles.precipBars} role="img" aria-label={"Hourly precipitation totals. Maximum in this view: " + rainValue(precipitationChartMax)}>
+            {precipitationChartRows.length && hasPrecipitationChartValues ? <div className={styles.precipBars} role="img" aria-label={"Hourly precipitation totals. Maximum in this view: " + rainValue(precipitationChartMax)}>
               {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.index} title={row.time.slice(11, 16) + " · " + (row.amount == null ? "Unavailable" : rainValue(row.amount))}>
                 <div className={styles.precipBarTrack}><span style={{ height: Math.max((row.amount ?? 0) > 0 ? 4 : 0, (row.amount ?? 0) / precipitationChartMax * 100) + "%" }}/></div>
                 <small>{row.time.slice(11, 13)}</small>
               </div>)}
-            </div> : <p className={styles.precipChartEmpty}>Hourly precipitation data is loading.</p>}
+            </div> : <p className={styles.precipChartEmpty}>{precipitationChartRows.length ? "Hourly precipitation values are unavailable for this forecast." : "Hourly precipitation data is loading."}</p>}
           </section>
           <div className={styles.panelDivider}/>
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>Next 5 days</h2></div><span className={styles.smallMuted}>{forecast ? activeForecastModel.label : "NO DATA"}</span></div>
