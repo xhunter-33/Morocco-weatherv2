@@ -167,6 +167,7 @@ export default function HomePage() {
   const [weatherGridVariables, setWeatherGridVariables] = useState<string[]>([]);
   const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
   const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
+  const regionBoundaryDataRef = useRef<unknown>(null);
   const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [locationStatus, setLocationStatus] = useState("Choose a city or use your location");
@@ -490,7 +491,10 @@ export default function HomePage() {
       if (!response.ok) throw new Error("Administrative boundary source returned " + response.status);
       return response.json();
     }).then(data => {
-      if (data?.type === "FeatureCollection" && Array.isArray(data.features)) setRegionBoundaryData(data);
+      if (data?.type === "FeatureCollection" && Array.isArray(data.features)) {
+        regionBoundaryDataRef.current = data;
+        setRegionBoundaryData(data);
+      }
       else throw new Error("Administrative boundary source returned invalid GeoJSON");
     }).catch(error => {
       if (error.name !== "AbortError") console.warn("Morocco WX region boundaries unavailable:", error);
@@ -527,7 +531,7 @@ export default function HomePage() {
     });
     map.on("click", event => {
       const { lng, lat } = event.lngLat;
-      if (!isWithinMoroccoCoverage(lng, lat, regionBoundaryData)) {
+      if (!isWithinMoroccoCoverage(lng, lat, regionBoundaryDataRef.current)) {
         setLocationError("That point is outside the approximate Morocco coverage area. Tap on land within the supported region.");
         setLocationStatus("Choose a point inside Morocco");
         return;
