@@ -53,7 +53,7 @@ try {
 
   await page.getByRole("button", { name: "Choose forecast city" }).click();
   await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Imlil");
-  await page.getByRole("button", { name: "Imlil" }).click();
+  await page.getByRole("button", { name: /Imlil Marrakech-Safi/ }).click();
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
 
