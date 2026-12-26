@@ -51,6 +51,13 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - **Model initialization time:** show only forecast valid times until a dependable initialization timestamp is exposed by the selected provider.
 - **OM map protocol:** the upstream package describes itself as under construction. Metadata validation and fail-closed behavior are used, but browser verification is required before release.
 
+## Historical climate archive centre
+
+- Added a date-range-driven ERA5 / ERA5-Land daily archive for the selected map location.
+- Includes daily mean/max/min temperature, precipitation, snowfall, maximum wind, sunshine duration and period summaries.
+- Keeps reanalysis clearly separated from observations and operational forecasts; dataset start dates differ (ERA5 1940, ERA5-Land 1950).
+- Remaining enhancement: add multi-year monthly climatology and anomaly comparison only after the relevant climate API variables and response contracts are independently validated.
+
 ## Remaining workstreams
 
 ### 1. Official warning integration
