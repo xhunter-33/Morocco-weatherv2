@@ -65,11 +65,11 @@ const moroccoLocations: Place[] = [
   { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
 ];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[]; mapVariable: string }[] = [
-  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"], mapVariable: "temperature_2m" },
-  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm", legend: ["0", "1", "5", "10", "25+"], mapVariable: "precipitation" },
-  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"], mapVariable: "wind_speed_10m" },
-  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"], mapVariable: "snowfall" },
-  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"], mapVariable: "cloud_cover" },
+  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−20°", "−10°", "0°", "10°", "20°", "30°", "40°"], mapVariable: "temperature_2m" },
+  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm/h", legend: ["0", "0.2", "1", "5", "10", "20+"], mapVariable: "precipitation" },
+  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "m/s", legend: ["0", "2", "5", "10", "20", "40"], mapVariable: "wind_speed_10m" },
+  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: ["0", "0.5", "1", "5", "15", "40+"], mapVariable: "snowfall" },
+  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "20", "40", "60", "80", "90"], mapVariable: "cloud_cover" },
 ];
 const rasterMapStyle = (id: string, tileUrl: string, attribution: string) => ({
   version: 8 as const,
