@@ -32,6 +32,7 @@ const tileResponses = [];
 const forecastResponses = [];
 const weatherGridResponses = [];
 const requestFailures = [];
+const httpErrors = [];
 page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
 page.on("console", message => { if (message.type() === "error" && !/429\s*\(Too Many Requests\)/i.test(message.text())) consoleErrors.push(message.text()); });
 page.on("requestfailed", request => {
@@ -40,6 +41,7 @@ page.on("requestfailed", request => {
   }
 });
 page.on("response", response => {
+  if (response.status() >= 400) httpErrors.push({ status: response.status(), url: response.url() });
   if (response.url().includes("server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map")) {
     tileResponses.push({ status: response.status(), url: response.url() });
   }
@@ -297,7 +299,7 @@ try {
   console.log(`DIAG worker resources: ${JSON.stringify(workerResources)}`);
   await captureRuntime("basemap tiles");
   const windowErrors = await page.evaluate(() => window.__runtimeErrors ?? []);
-  if (pageErrors.length || consoleErrors.length || windowErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Window errors: ${JSON.stringify(windowErrors)}. Console errors: ${JSON.stringify(consoleErrors)}`);
+  if (pageErrors.length || consoleErrors.length || windowErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Window errors: ${JSON.stringify(windowErrors)}. Console errors: ${JSON.stringify(consoleErrors)}. HTTP errors: ${JSON.stringify(httpErrors)}`);
   for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
     await page.setViewportSize(viewport);
     await page.waitForTimeout(350);
