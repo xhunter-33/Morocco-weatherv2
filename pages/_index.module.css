@@ -26,3 +26,49 @@
 .dgmLink{display:inline-flex;margin-top:9px;color:#72d7e2;font-size:10px;font-weight:700;text-decoration:none}
 .dgmLink:hover{text-decoration:underline}
 .weatherWatch>small{display:block;margin-top:7px;color:#9bb0be;font-size:8px;line-height:1.5}
+/* Refined, calmer forecast experience */
+.appShell{background:#0b1520;color:#e8f0f5}
+.topbar{background:#101d29;border-color:#263b49}
+.detailPanel{background:#101d29;border-left-color:#263b49}
+.panelHeader{align-items:flex-start;position:relative}
+.locationHeading{min-width:0;position:relative;flex:1}
+.locationTitleRow{display:flex;align-items:center;gap:6px}
+.panelHeader h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.045em;line-height:1.15;margin:7px 0 3px}
+.panelHeader p{font-size:11px;color:#9aabb8}
+.cityPickerToggle{width:27px;height:27px;display:grid;place-items:center;border:1px solid #476171;border-radius:8px;background:#1a3040;color:#c7d9e3;cursor:pointer;transition:background .18s,border-color .18s}
+.cityPickerToggle:hover{background:#254658;border-color:#6b9aa8}
+.cityPickerToggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.cityPickerMenu{position:absolute;top:100%;left:0;width:min(310px,calc(100vw - 54px));z-index:20;padding:12px;background:#152838;border:1px solid #496575;border-radius:14px;box-shadow:0 18px 48px #020810b8}
+.cityPickerTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cityPickerTop strong{font-size:13px;color:#edf5f8}
+.cityPickerTop span{font:9px var(--font-family-monospace);letter-spacing:.08em;color:#80a0ae}
+.useLocationButton{width:100%;display:flex;align-items:center;gap:9px;padding:10px 11px;border:1px solid #327c82;border-radius:9px;background:#163d43;color:#d9f5f2;text-align:left;font-size:11px;font-weight:700;cursor:pointer;margin-bottom:9px}
+.useLocationButton:hover{background:#1b5055}
+.cityPickerSearch{height:38px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #3a5262;border-radius:8px;background:#0e1d29;color:#8eaab8}
+.cityPickerSearch input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#edf5f8;font:11px var(--font-family-base)}
+.cityPickerSearch input::placeholder{color:#8297a5}
+.cityPickerList{max-height:210px;overflow:auto;margin-top:7px}
+.cityPickerList button{width:100%;display:flex;flex-direction:column;gap:3px;padding:9px 8px;border:0;border-bottom:1px solid #2b414f;background:transparent;color:#e6f0f4;text-align:left;cursor:pointer}
+.cityPickerList button:hover{background:#203c4d}
+.cityPickerList button span{font-size:11px;font-weight:650}
+.cityPickerList button small{font-size:9px;color:#92a8b4}
+.locationBadge{display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:4px 7px;border:1px solid #32757b;border-radius:99px;background:#15383e;color:#9ce1df;font:8px var(--font-family-monospace);letter-spacing:.06em}
+.locationError{font-size:9px!important;line-height:1.45;color:#e6b98b!important;margin:8px 0 0!important}
+.locationStatusLine{display:flex;align-items:center;gap:7px;padding:9px 10px;margin:0 0 13px;border:1px solid #2c4955;border-radius:9px;background:#142a35;color:#9db5c0;font-size:10px}
+.locationStatusLine svg{color:#77c9c7;flex:none}
+.locationStatusLine span{min-width:0;flex:1}
+.locationStatusLine button{border:0;background:transparent;color:#8bd5d5;font-size:10px;font-weight:700;cursor:pointer;padding:4px}
+.currentReading{border-color:#385361;border-radius:14px;background:linear-gradient(135deg,#183443,#142936);box-shadow:0 8px 24px #020a1220;padding:17px}
+.readingMain strong{font-size:36px;color:#f1f7f8}
+.readingMain span{color:#9ab6c1}
+.readingMain small{font-size:10px;color:#a8bbc5;line-height:1.5}
+.weatherGlyph{width:54px;height:54px;border-radius:15px;background:#263d3c;border-color:#526b5a;color:#f0d58b}
+.weatherWatch{border-color:#344b58;background:#142633;border-radius:13px;padding:14px}
+.panelDivider{background:#2a414e}
+.forecastHead h2{font-size:16px}
+.hourCell{border-radius:10px;background:#142633;border-color:#304958;padding:10px 4px}
+.hourSelected{background:#1a414a;border-color:#4a9a9b}
+.dayRow{padding:10px 5px;font-size:11px}
+.dayRow:hover,.daySelected{background:#172f3b}
+.panelFootnote{background:#192d35;border-color:#3d5c61;color:#b2c9c8;border-radius:9px;font-size:9px}
+@media(max-width:680px){.detailPanel{padding:21px 16px 22px;background:#101d29}.panelHeader{margin-bottom:17px}.panelHeader h1{font-size:26px}.currentReading{padding:17px 15px;border-radius:15px}.readingMain strong{font-size:39px}.locationStatusLine{margin-bottom:15px}.cityPickerMenu{width:min(340px,calc(100vw - 58px))}.cityPickerList{max-height:190px}.weatherWatch{padding:13px}}
