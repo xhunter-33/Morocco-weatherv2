@@ -67,9 +67,13 @@ const diagnosticVariables: Record<ForecastModel, string[]> = {
   cma_grapes_global: ["cape", "convective_inhibition", "lifted_index", "visibility"],
 };
 
-const diagnosticKeys = [
-  "cape", "convective_inhibition", "lifted_index", "freezing_level_height", "visibility",
-] as const;
+function requiredSeries(value: unknown, field: string, length: number): (number | null)[] {
+  const parsed = numericSeries.safeParse(value);
+  if (!parsed.success || parsed.data.length !== length) {
+    throw new Error(`The forecast provider returned missing or mismatched ${field} data.`);
+  }
+  return parsed.data;
+}
 
 function nullableSeries(value: unknown, length: number): (number | null)[] {
   if (Array.isArray(value) && value.length === length) {
@@ -140,17 +144,17 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   const hourlyTime = envelope.data.hourly.time;
   const normalizedHourly = {
     time: hourlyTime,
-    temperature_2m: nullableSeries(envelope.data.hourly.temperature_2m, hourlyTime.length),
-    precipitation: nullableSeries(envelope.data.hourly.precipitation, hourlyTime.length),
-    rain: nullableSeries(envelope.data.hourly.rain, hourlyTime.length),
-    snowfall: nullableSeries(envelope.data.hourly.snowfall, hourlyTime.length),
-    wind_speed_10m: nullableSeries(envelope.data.hourly.wind_speed_10m, hourlyTime.length),
-    wind_direction_10m: nullableSeries(envelope.data.hourly.wind_direction_10m, hourlyTime.length),
-    cloud_cover: nullableSeries(envelope.data.hourly.cloud_cover, hourlyTime.length),
-    relative_humidity_2m: nullableSeries(envelope.data.hourly.relative_humidity_2m, hourlyTime.length),
-    dew_point_2m: nullableSeries(envelope.data.hourly.dew_point_2m, hourlyTime.length),
-    pressure_msl: nullableSeries(envelope.data.hourly.pressure_msl, hourlyTime.length),
-    wind_gusts_10m: nullableSeries(envelope.data.hourly.wind_gusts_10m, hourlyTime.length),
+    temperature_2m: requiredSeries(envelope.data.hourly.temperature_2m, "temperature", hourlyTime.length),
+    precipitation: requiredSeries(envelope.data.hourly.precipitation, "precipitation", hourlyTime.length),
+    rain: requiredSeries(envelope.data.hourly.rain, "rain", hourlyTime.length),
+    snowfall: requiredSeries(envelope.data.hourly.snowfall, "snowfall", hourlyTime.length),
+    wind_speed_10m: requiredSeries(envelope.data.hourly.wind_speed_10m, "wind speed", hourlyTime.length),
+    wind_direction_10m: requiredSeries(envelope.data.hourly.wind_direction_10m, "wind direction", hourlyTime.length),
+    cloud_cover: requiredSeries(envelope.data.hourly.cloud_cover, "cloud cover", hourlyTime.length),
+    relative_humidity_2m: requiredSeries(envelope.data.hourly.relative_humidity_2m, "humidity", hourlyTime.length),
+    dew_point_2m: requiredSeries(envelope.data.hourly.dew_point_2m, "dew point", hourlyTime.length),
+    pressure_msl: requiredSeries(envelope.data.hourly.pressure_msl, "sea-level pressure", hourlyTime.length),
+    wind_gusts_10m: requiredSeries(envelope.data.hourly.wind_gusts_10m, "wind gust", hourlyTime.length),
     cape: nullableSeries(envelope.data.hourly.cape, hourlyTime.length),
     convective_inhibition: nullableSeries(envelope.data.hourly.convective_inhibition, hourlyTime.length),
     lifted_index: nullableSeries(envelope.data.hourly.lifted_index, hourlyTime.length),
