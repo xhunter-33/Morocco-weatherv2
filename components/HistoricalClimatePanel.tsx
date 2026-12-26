@@ -59,7 +59,7 @@ export default function HistoricalClimatePanel({ latitude, longitude, locationNa
     const params = new URLSearchParams({
       latitude: String(latitude), longitude: String(longitude),
       start_date: submitted.start, end_date: submitted.end,
-      daily: "temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,sunshine_duration,shortwave_radiation_sum",
+      daily: source === "era5_land" ? "temperature_2m_mean,temperature_2m_max,temperature_2m_min" : "temperature_2m_mean,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,wind_speed_10m_max,sunshine_duration,shortwave_radiation_sum",
       timezone: "auto", models: source,
     });
     setLoading(true); setError(""); setData(null);
@@ -88,7 +88,8 @@ export default function HistoricalClimatePanel({ latitude, longitude, locationNa
   })), [daily]);
 
   const earliestDate = source === "era5_land" ? "1950-01-01" : "1940-01-01";
-  const validRange = start <= end && start >= earliestDate && end <= localDateOffset(-1);
+  const latestAvailableDate = localDateOffset(-5);
+  const validRange = start <= end && start >= earliestDate && end <= latestAvailableDate;
   const rainTotal = total(rows.map(r => r.rain));
   const snowTotal = total(rows.map(r => r.snow));
   const tempMean = mean(rows.map(r => r.mean));
@@ -108,15 +109,15 @@ export default function HistoricalClimatePanel({ latitude, longitude, locationNa
     </div>
     <p style={muted}>Daily historical estimates for {locationName}. Select a date range to explore temperature, rainfall, snowfall, wind and sunshine.</p>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginTop: 12 }}>
-      <label style={muted}>Start date<input aria-label="Archive start date" type="date" min={earliestDate} max={localDateOffset(-1)} value={start} onChange={e => setStart(e.target.value)} style={{ ...input, display: "block", marginTop: 5 }}/></label>
-      <label style={muted}>End date<input aria-label="Archive end date" type="date" min={earliestDate} max={localDateOffset(-1)} value={end} onChange={e => setEnd(e.target.value)} style={{ ...input, display: "block", marginTop: 5 }}/></label>
-      <label style={muted}>Dataset<select aria-label="Historical dataset" value={source} onChange={e => setSource(e.target.value as "era5" | "era5_land")} style={{ ...input, display: "block", marginTop: 5 }}><option value="era5">ERA5 · global</option><option value="era5_land">ERA5-Land · land</option></select></label>
+      <label style={muted}>Start date<input aria-label="Archive start date" type="date" min={earliestDate} max={latestAvailableDate} value={start} onChange={e => setStart(e.target.value)} style={{ ...input, display: "block", marginTop: 5 }}/></label>
+      <label style={muted}>End date<input aria-label="Archive end date" type="date" min={earliestDate} max={latestAvailableDate} value={end} onChange={e => setEnd(e.target.value)} style={{ ...input, display: "block", marginTop: 5 }}/></label>
+      <label style={muted}>Dataset<select aria-label="Historical dataset" value={source} onChange={e => setSource(e.target.value as "era5" | "era5_land")} style={{ ...input, display: "block", marginTop: 5 }}><option value="era5">ERA5 · global</option><option value="era5_land">ERA5-Land · temperature</option></select></label>
     </div>
     <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
       <button type="button" disabled={!validRange || loading} onClick={() => { setSubmitted({ start, end }); setRequestKey(v => v + 1); }} style={{ border: 0, borderRadius: 7, padding: "9px 13px", background: "#167f91", color: "white", fontWeight: 700, cursor: "pointer", opacity: !validRange || loading ? .55 : 1 }}>Load historical data</button>
       <span style={muted}>{rows.length ? rows.length + " daily records" : "Daily archive · date range required"}</span>
     </div>
-    {!validRange && <p role="alert" style={{ ...muted, color: "#ffb37e" }}>Choose a valid range from {earliestDate} onward, ending yesterday or earlier.</p>}
+    {!validRange && <p role="alert" style={{ ...muted, color: "#ffb37e" }}>Choose a valid range from {earliestDate} through {latestAvailableDate}. Historical reanalysis is published with an approximately five-day delay.</p>}
     {loading && <p role="status" style={muted}>Loading historical reanalysis for {locationName}…</p>}
     {error && <p role="alert" style={{ ...muted, color: "#ff9a9a" }}>{error}</p>}
     {data && rows.length > 0 && <>
@@ -139,6 +140,6 @@ export default function HistoricalClimatePanel({ latitude, longitude, locationNa
       </div>
       <p style={muted}>Showing the latest {Math.min(31, rows.length)} daily rows. Aggregates cover the full selected period. Sunshine is converted from seconds to hours.</p>
     </>}
-    <p style={{ ...muted, marginBottom: 0 }}>Source: Open-Meteo Historical Weather API using {source === "era5" ? "ERA5 (~25 km global reanalysis)" : "ERA5-Land (~9 km land reanalysis)"}. Reanalysis combines observations with numerical modelling; it is not a live weather station record, and recent dates may be revised or unavailable. Snowfall and sunshine are model-derived estimates. Data attribution: Copernicus Climate Change Service (C3S).</p>
+    <p style={{ ...muted, marginBottom: 0 }}>Source: Open-Meteo Historical Weather API using {source === "era5" ? "ERA5 (~25 km global reanalysis)" : "ERA5-Land (~11 km land reanalysis)"}. ERA5-Land provides temperature and land-surface-focused variables; precipitation, snowfall, wind and radiation are not available in this archive selection and are therefore left blank. Both reanalysis products have an approximately five-day publication delay. Reanalysis combines observations with numerical modelling; it is not a live weather station record. Data attribution: Copernicus Climate Change Service (C3S).</p>
   </section>;
 }
