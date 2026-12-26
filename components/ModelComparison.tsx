@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import styles from "./ModelComparison.module.css";
 
-type ModelId = "ecmwf_ifs_hres" | "ncep_gfs_global" | "icon_global" | "ukmo_global_deterministic_10km";
+type ModelId = "ecmwf_ifs_hres" | "ncep_gfs_global" | "icon_global" | "ukmo_global_deterministic_10km" | "ecmwf_aifs025_single" | "cma_grapes_global";
 type ModelRow = { id: ModelId; label: string; time: string[]; temperature: (number|null)[]; precipitation: (number|null)[]; snowfall: (number|null)[]; wind: (number|null)[] };
 
 const models: { id: ModelId; label: string }[] = [
   { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES" },
+  { id: "ecmwf_aifs025_single", label: "ECMWF AIFS" },
   { id: "ncep_gfs_global", label: "NOAA GFS" },
   { id: "icon_global", label: "DWD ICON" },
   { id: "ukmo_global_deterministic_10km", label: "UKMO Global" },
+  { id: "cma_grapes_global", label: "CMA GRAPES" },
 ];
 
 function numericSeries(value: unknown, length: number): (number|null)[] {
@@ -72,26 +74,44 @@ export default function ModelComparison({ latitude, longitude, selectedTime }: {
         const next = Math.abs(Date.parse(time) - target);
         if (next < gap) { gap = next; index = i; }
       });
-      if (gap > 60 * 60 * 1000) index = -1;
+      if (gap > 3 * 60 * 60 * 1000) index = -1;
     }
     return { ...row, index };
   }) ?? [];
+  const range = (key: "temperature" | "precipitation" | "snowfall" | "wind") => {
+    const values = rows.map(row => row.index < 0 ? null : row[key][row.index]).filter((value): value is number => value != null && Number.isFinite(value));
+    if (values.length < 2) return null;
+    return { min: Math.min(...values), max: Math.max(...values), spread: Math.max(...values) - Math.min(...values), sources: values.length };
+  };
+  const temperatureRange = range("temperature");
+  const rainRange = range("precipitation");
+  const snowRange = range("snowfall");
+  const windRange = range("wind");
 
   return <section className={styles.panel} aria-label="Deterministic model comparison">
-    <div className={styles.heading}><div><strong>Model comparison</strong><span>FOUR INDEPENDENT DETERMINISTIC GUIDANCE SOURCES</span></div><span className={styles.count}>{query.data ? rows.length + "/4" : query.isLoading ? "…" : "—"}</span></div>
-    {query.isLoading && <p className={styles.note}>Loading model comparison…</p>}
+    <div className={styles.heading}><div><strong>Six-model comparison</strong><span>GLOBAL DETERMINISTIC GUIDANCE · SAME VALID HOUR WHERE AVAILABLE</span></div><span className={styles.count}>{query.data ? rows.length + "/6" : query.isLoading ? "…" : "—"}</span></div>
+    {query.isLoading && <p className={styles.note}>Loading six-model comparison…</p>}
     {query.isError && <p className={styles.note}>Model comparison is temporarily unavailable. The primary forecast remains separate.</p>}
-    {query.data && <div className={styles.tableWrap}>
-      <div className={styles.headerRow}><span>MODEL</span><span>TEMP</span><span>RAIN</span><span>SNOW</span><span>WIND</span></div>
-      {rows.map(row => <div className={styles.dataRow} key={row.id}>
-        <strong>{row.label}</strong>
-        <span>{format(row.index < 0 ? null : row.temperature[row.index], "°C")}</span>
-        <span>{format(row.index < 0 ? null : row.precipitation[row.index], " mm", 1)}</span>
-        <span>{format(row.index < 0 ? null : row.snowfall[row.index], " cm", 1)}</span>
-        <span>{format(row.index < 0 ? null : row.wind[row.index], " km/h")}</span>
-      </div>)}
-      {query.data.failed > 0 && <p className={styles.note}>{query.data.failed} model source(s) did not respond. Available sources are shown; missing models are not treated as zero.</p>}
-    </div>}
-    <p className={styles.note}>Same selected forecast hour where available. Model differences are guidance disagreement, not calibrated probabilities or a guarantee. Source: Open-Meteo.</p>
+    {query.data && <>
+      <div className={styles.spreadSummary}>
+        <strong>Model disagreement at selected time</strong>
+        <div><span>Temperature range</span><b>{temperatureRange ? `${format(temperatureRange.min, "°C")}–${format(temperatureRange.max, "°C")} · spread ${format(temperatureRange.spread, "°C")}` : "Not enough matching models"}</b></div>
+        <div><span>Precipitation range</span><b>{rainRange ? `${format(rainRange.min, " mm", 1)}–${format(rainRange.max, " mm", 1)}` : "Not enough matching models"}</b></div>
+        <div><span>Snowfall range</span><b>{snowRange ? `${format(snowRange.min, " cm", 1)}–${format(snowRange.max, " cm", 1)}` : "Not enough matching models"}</b></div>
+        <div><span>Wind range</span><b>{windRange ? `${format(windRange.min, " km/h")}–${format(windRange.max, " km/h")}` : "Not enough matching models"}</b></div>
+      </div>
+      <div className={styles.tableWrap}>
+        <div className={styles.headerRow}><span>MODEL</span><span>TEMP</span><span>RAIN</span><span>SNOW</span><span>WIND</span></div>
+        {rows.map(row => <div className={styles.dataRow} key={row.id}>
+          <strong>{row.label}</strong>
+          <span>{format(row.index < 0 ? null : row.temperature[row.index], "°C")}</span>
+          <span>{format(row.index < 0 ? null : row.precipitation[row.index], " mm", 1)}</span>
+          <span>{format(row.index < 0 ? null : row.snowfall[row.index], " cm", 1)}</span>
+          <span>{format(row.index < 0 ? null : row.wind[row.index], " km/h")}</span>
+        </div>)}
+        {query.data.failed > 0 && <p className={styles.note}>{query.data.failed} model source(s) did not respond. Available sources are shown; missing models are not treated as zero.</p>}
+      </div>
+    </>}
+    <p className={styles.note}>Ranges describe model disagreement, not forecast confidence or calibrated probabilities. Forecast time matching allows up to three hours for models with coarser output. Source: Open-Meteo.</p>
   </section>;
 }
