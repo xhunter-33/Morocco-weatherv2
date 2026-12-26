@@ -38,6 +38,10 @@ GitHub Actions deploys the `dist` folder to GitHub Pages whenever code is pushed
 - Forecasts are model output, not official warnings or guaranteed observations.
 - No API key is embedded in this public repository.
 
+## Atmospheric diagnostics
+
+The location forecast now requests additional hourly model fields where the selected provider supports them: mean sea-level pressure (hPa), relative humidity, dew point, wind gusts, CAPE, convective inhibition (CIN), lifted index, freezing-level height and visibility. Unsupported fields may be returned as null by a model. These are point-forecast diagnostics, not a gridded map analysis or an official warning. CAPE/CIN describe convective potential and must not be interpreted as a deterministic storm prediction.
+
 ## Current known limitation
 
 The coloured weather-layer selector is still illustrative; it is not yet connected to a real gridded weather tile source. Point forecasts for selected cities are separate from that map overlay. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
