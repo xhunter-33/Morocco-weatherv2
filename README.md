@@ -54,6 +54,12 @@ The five weather-map selections now use ECMWF IFS gridded overlays when the curr
 
 The interface includes English, French, Arabic (right-to-left), Spanish and German. Tamazight is included as an early beta with Tifinagh script support; untranslated interface copy falls back to English while the translation is completed and reviewed. The selected language is saved locally in the browser.
 
+## Historical climate archive
+
+- Interactive ERA5 / ERA5-Land daily archive for the selected Moroccan coordinate, with selectable date ranges and daily temperature, precipitation, snowfall, wind and sunshine records.
+- Period summaries include mean temperature, highest daily maximum, lowest daily minimum, precipitation and snowfall totals, maximum daily wind and sunshine duration.
+- The archive is explicitly labelled as reanalysis, not live station observations; ERA5 begins in 1940 and ERA5-Land begins in 1950. The latest daily records may be revised or unavailable.
+
 ## Forecast exploration
 
 - Hourly precipitation chart for the next 24 visible forecast hours, with missing values kept distinct from zero.
