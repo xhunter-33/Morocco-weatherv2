@@ -51,7 +51,7 @@ export const forecastResponseSchema = z.object({
 export type OutputType = z.infer<typeof forecastResponseSchema>;
 
 const baseHourly = [
-  "temperature_2m", "precipitation", "rain", "snowfall", "wind_speed_10m",
+  "temperature_2m", "weather_code", "precipitation", "rain", "snowfall", "wind_speed_10m",
   "wind_direction_10m", "wind_gusts_10m", "cloud_cover", "relative_humidity_2m",
   "dew_point_2m", "pressure_msl",
 ] as const;
@@ -144,7 +144,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   const hourlyTime = envelope.data.hourly.time;
   const normalizedHourly = {
     time: hourlyTime,
-    temperature_2m: requiredSeries(envelope.data.hourly.temperature_2m, "temperature", hourlyTime.length),
+    temperature_2m: requiredSeries(envelope.data.hourly.temperature_2m, "temperature", hourlyTime.length),\n    weather_code: requiredSeries(envelope.data.hourly.weather_code, "weather condition code", hourlyTime.length),
     precipitation: requiredSeries(envelope.data.hourly.precipitation, "precipitation", hourlyTime.length),
     rain: requiredSeries(envelope.data.hourly.rain, "rain", hourlyTime.length),
     snowfall: requiredSeries(envelope.data.hourly.snowfall, "snowfall", hourlyTime.length),
