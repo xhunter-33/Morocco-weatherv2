@@ -29,7 +29,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 ## Remaining workstreams
 
 ### 1. Official warning integration
-- Revisit automatic DGM ingestion only if a documented, stable public data endpoint or authorized feed becomes available.
+- A candidate DGM feed path has been referenced publicly, but its response format, stability, browser access and reuse permission remain unverified. Validate with DGM or obtain an authorized feed before integrating it.
 - Preserve issue time, valid period, hazard type, alert level, affected areas and source attribution.
 - Never present an expired bulletin as current.
 
