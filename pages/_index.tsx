@@ -204,10 +204,10 @@ export default function HomePage() {
   const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
   const precipitationChartRows = useMemo(() => visibleHourIndices.slice(0, 24).map(index => ({
     index,
-    amount: forecast?.hourly.precipitation[index] ?? 0,
+    amount: forecast?.hourly.precipitation[index] ?? null,
     time: forecast?.hourly.time[index] ?? "",
   })), [visibleHourIndices, forecast?.hourly.precipitation, forecast?.hourly.time]);
-  const precipitationChartMax = Math.max(0.1, ...precipitationChartRows.map(row => row.amount));
+  const precipitationChartMax = Math.max(0.1, ...precipitationChartRows.map(row => row.amount ?? 0));
   const hourLabels = useMemo(() => visibleHourIndices.map(i => {
     if (!forecast) return "--:--";
     const [hours, minutes] = forecast.hourly.time[i].slice(11, 16).split(":").map(Number);
@@ -539,8 +539,8 @@ export default function HomePage() {
           <section className={styles.precipChartPanel} aria-label="Hourly precipitation analysis">
             <div className={styles.precipChartHeading}><strong>Hourly precipitation</strong><span>FIRST 24 HOURS · MM</span></div>
             {precipitationChartRows.length ? <div className={styles.precipBars} role="img" aria-label={"Hourly precipitation totals. Maximum in this view: " + rainValue(precipitationChartMax)}>
-              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.time} title={row.time.slice(11, 16) + " · " + rainValue(row.amount)}>
-                <div className={styles.precipBarTrack}><span style={{ height: Math.max(row.amount > 0 ? 4 : 0, row.amount / precipitationChartMax * 100) + "%" }}/></div>
+              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.time} title={row.time.slice(11, 16) + " · " + (row.amount == null ? "Unavailable" : rainValue(row.amount))}>
+                <div className={styles.precipBarTrack}><span style={{ height: Math.max((row.amount ?? 0) > 0 ? 4 : 0, (row.amount ?? 0) / precipitationChartMax * 100) + "%" }}/></div>
                 <small>{row.time.slice(11, 13)}</small>
               </div>)}
             </div> : <p className={styles.precipChartEmpty}>Hourly precipitation data is loading.</p>}
@@ -577,7 +577,7 @@ export default function HomePage() {
             {ensembleEnabled && ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
             {ensembleQuery.data && ensembleQuery.data.length < 7 && <p className={styles.ensembleMessage}>Partial ensemble coverage: {ensembleQuery.data.length} of 7 model feeds responded. Missing feeds are excluded from these results.</p>}
             {ensembleQuery.isError && !ensembleRows.length && <p className={styles.ensembleMessage}>Ensemble feeds are temporarily unavailable. The main forecast remains available.</p>}
-            {!ensembleQuery.isLoading && !ensembleRows.length && !ensembleQuery.isError && <p className={styles.ensembleMessage}>No matching ensemble time is available for this hour.</p>}
+            {ensembleEnabled && !ensembleQuery.isLoading && !ensembleRows.length && !ensembleQuery.isError && <p className={styles.ensembleMessage}>No matching ensemble time is available for this hour.</p>}
             <div className={styles.ensembleModels}>
               {ensembleRows.map(model => {
                 const temperatureBand = model.temperatureLow == null || model.temperatureHigh == null
