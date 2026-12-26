@@ -36,6 +36,7 @@ const hourlySchema = z.object({
 export const forecastResponseSchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
+  elevation: z.number().nullable().optional(),
   timezone: z.string().min(1),
   timezone_abbreviation: z.string(),
   utc_offset_seconds: z.number(),
@@ -128,6 +129,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   const envelope = z.object({
     latitude: z.number(),
     longitude: z.number(),
+    elevation: z.number().nullable().optional(),
     timezone: z.string().min(1),
     timezone_abbreviation: z.string(),
     utc_offset_seconds: z.number(),
