@@ -276,7 +276,7 @@ export default function HomePage() {
       canvasContextAttributes: { antialias: false, preserveDrawingBuffer: false, powerPreference: "high-performance" },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
     map.on("error", (event) => {
       console.warn("Morocco WX map resource error:", event.error || event);
     });
