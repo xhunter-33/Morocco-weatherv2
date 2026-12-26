@@ -91,7 +91,7 @@ for (const result of results) console.log(`PASS ${result.model}: ${result.hourly
 if (process.exitCode) {
   console.error("One or more live weather API checks failed.");
 } else {
-  console.log("All six live model API smoke tests passed.");
+  console.log("All six deterministic live weather API smoke tests passed.");
 }
 
 
@@ -122,7 +122,7 @@ async function testEnsemble(model) {
   const counts = {};
   for (const variable of ["temperature_2m", "precipitation", "snowfall"]) {
     const series = Object.entries(hourly).filter(([key, values]) =>
-      (key === variable || new RegExp(`^${variable}_member\\\\d+$`).test(key)) && Array.isArray(values),
+      (key === variable || new RegExp(`^${variable}_member\\d+$`).test(key)) && Array.isArray(values),
     );
     assert(series.length > 1, `${model.id}: no member series returned for ${variable}`);
     for (const [key, values] of series) {

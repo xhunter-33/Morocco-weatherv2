@@ -62,7 +62,7 @@ async function fetchEnsembleModel(
     if (Array.isArray(value)) hourly[key] = value;
   }
   const hasTemperatureMembers = Object.keys(hourly).some(key =>
-    key === "temperature_2m" || /^temperature_2m_member\\d+$/.test(key),
+    key === "temperature_2m" || /^temperature_2m_member\d+$/.test(key),
   );
   if (!hasTemperatureMembers) {
     throw new Error(`${model.label} returned no temperature ensemble members`);
