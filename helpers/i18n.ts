@@ -12,6 +12,7 @@ export const languageOptions: { value: AppLanguage; label: string; nativeLabel: 
 const translations: Record<AppLanguage, Record<string, string>> = {
   en: {},
   fr: {
+    "No data":"Aucune donnée","Loading…":"Chargement…","GFS fallback":"Secours GFS","GFS fallback unavailable":"Secours GFS indisponible",
     "Settings":"Paramètres","How it works":"Fonctionnement","Language":"Langue","Choose the interface language":"Choisissez la langue de l’interface",
     "Forecast model":"Modèle de prévision","All options below have global coverage including Morocco":"Toutes les options couvrent le monde entier, y compris le Maroc",
     "Appearance":"Apparence","Choose the most comfortable display":"Choisissez l’affichage le plus confortable",
@@ -35,6 +36,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Les prévisions sont des estimations de modèles, pas des garanties. La chronologie présente des prévisions et non un radar en direct."
   },
   ar: {
+    "No data":"لا توجد بيانات","Loading…":"جارٍ التحميل…","GFS fallback":"مصدر احتياطي GFS","GFS fallback unavailable":"مصدر GFS الاحتياطي غير متاح",
     "Settings":"الإعدادات","How it works":"كيف يعمل التطبيق","Language":"اللغة","Choose the interface language":"اختر لغة الواجهة",
     "Forecast model":"نموذج التنبؤ","All options below have global coverage including Morocco":"جميع الخيارات أدناه تغطي العالم، بما في ذلك المغرب",
     "Appearance":"المظهر","Choose the most comfortable display":"اختر المظهر الأنسب لك","Dark · easy on the eyes":"داكن · مريح للعين","Light · daylight":"فاتح · مناسب للنهار",
@@ -57,10 +59,12 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"التوقعات ناتجة عن نماذج الطقس وليست ضماناً. الجدول يعرض توقعات وليس راداراً مباشراً."
   },
   zgh: {
+    "No data":"ⵓⵔ ⵍⵍⵉⵏ ⵉⵙⴼⴽⴰ","Loading…":"ⴰⵙⴰⵍⵉ…","GFS fallback":"GFS ⴰⵙⵎⵓⵜⵜⵉ","GFS fallback unavailable":"GFS ⵓⵔ ⵉⵎⵎⵓⵏ",
     "Language":"ⵜⵓⵜⵍⴰⵢⵜ","Settings":"ⵉⵙⵖⴰⵡⴰⵏ","Temperature":"ⵜⴰⵙⵎⵉⴷⵜ","Wind speed":"ⴰⵙⵎⵎⵉⴹ","Precipitation":"ⴰⵏⵥⴰⵕ",
     "LOCATION":"ⴰⴷⵖⴰⵔ","MODEL DETAILS":"ⵉⵙⴰⵍⵉⵏ ⵏ ⵓⵎⵓⴷⵉⵍ","WEATHER LAYER":"ⵜⴰⵍⵖⴰ ⵏ ⵡⴰⵏⵥⴰⵕ"
   },
   es: {
+    "No data":"Sin datos","Loading…":"Cargando…","GFS fallback":"Alternativa GFS","GFS fallback unavailable":"Alternativa GFS no disponible",
     "Settings":"Ajustes","How it works":"Cómo funciona","Language":"Idioma","Choose the interface language":"Elige el idioma de la interfaz",
     "Forecast model":"Modelo de pronóstico","All options below have global coverage including Morocco":"Todas las opciones tienen cobertura mundial, incluido Marruecos",
     "Appearance":"Apariencia","Choose the most comfortable display":"Elige la apariencia más cómoda","Dark · easy on the eyes":"Oscuro · cómodo para la vista","Light · daylight":"Claro · para el día",
@@ -83,6 +87,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "Forecasts are model estimates, not guarantees. The timeline is a forecast, not live radar.":"Los pronósticos son estimaciones de modelos, no garantías. La línea temporal muestra pronósticos, no un radar en directo."
   },
   de: {
+    "No data":"Keine Daten","Loading…":"Wird geladen…","GFS fallback":"GFS-Ersatzdaten","GFS fallback unavailable":"GFS-Ersatzdaten nicht verfügbar",
     "Settings":"Einstellungen","How it works":"So funktioniert es","Language":"Sprache","Choose the interface language":"Sprache der Oberfläche auswählen",
     "Forecast model":"Vorhersagemodell","All options below have global coverage including Morocco":"Alle Optionen decken weltweit auch Marokko ab",
     "Appearance":"Darstellung","Choose the most comfortable display":"Wähle die angenehmste Darstellung","Dark · easy on the eyes":"Dunkel · augenschonend","Light · daylight":"Hell · Tageslicht",
