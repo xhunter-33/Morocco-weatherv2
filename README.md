@@ -32,7 +32,7 @@ GitHub Actions deploys the `dist` folder to GitHub Pages whenever code is pushed
 
 ## Data and attribution
 
-- Point forecasts: ECMWF IFS through the Open-Meteo API.
+- Point forecasts: global numerical weather prediction models through the Open-Meteo API.
 - Map rendering: MapLibre GL.
 - Map styles and tiles are supplied by their respective providers; keep provider attribution visible.
 - Forecasts are model output, not official warnings or guaranteed observations.
@@ -40,7 +40,9 @@ GitHub Actions deploys the `dist` folder to GitHub Pages whenever code is pushed
 
 ## Atmospheric diagnostics
 
-The location forecast now requests additional hourly model fields where the selected provider supports them: mean sea-level pressure (hPa), relative humidity, dew point, wind gusts, CAPE, convective inhibition (CIN), lifted index, freezing-level height and visibility. Unsupported fields may be returned as null by a model. These are point-forecast diagnostics, not a gridded map analysis or an official warning. CAPE/CIN describe convective potential and must not be interpreted as a deterministic storm prediction.
+The location forecast requests model-specific hourly diagnostics where documented by the selected provider. Common fields include mean sea-level pressure (hPa), relative humidity, dew point and wind gusts. Additional fields vary by model: ECMWF IFS HRES supplies CAPE, convective inhibition and visibility; ICON Global supplies CAPE and freezing-level height; UKMO Global supplies convective inhibition; ECMWF AIFS supplies CAPE; CMA GRAPES supplies CAPE, convective inhibition, lifted index and visibility; GFS supplies CAPE, convective inhibition, lifted index, freezing-level height and visibility.
+
+A diagnostic that is unavailable for a model is normalized to a null time series and displayed as unavailable, rather than blocking the entire forecast response. These are point-forecast diagnostics, not gridded map analyses or official warnings. CAPE and CIN describe convective potential and must not be interpreted as a deterministic storm prediction.
 
 ## Current known limitation
 
@@ -49,6 +51,8 @@ The coloured weather-layer selector is still illustrative; it is not yet connect
 ## Reliability features
 
 - Runtime validation of forecast responses and aligned time-series arrays.
+- Model-specific variable requests to avoid asking a provider for unsupported diagnostics.
+- Missing diagnostic series are represented as null values without breaking core forecast data.
 - Request cancellation and timeout handling.
 - Cached point forecasts and graceful UI error recovery.
 - Installable web-app metadata and a limited offline app-shell cache.
