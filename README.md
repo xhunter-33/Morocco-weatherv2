@@ -46,7 +46,7 @@ A diagnostic that is unavailable for a model is normalized to a null time series
 
 ## Current known limitation
 
-The precipitation layer uses ECMWF IFS gridded forecast tiles when the matching grid timestep is available. Temperature, wind, snow and cloud selections currently update the selected point forecast only; they are not full-map gridded overlays. Map taps and device location are checked against an approximate Morocco coverage outline, not an authoritative administrative boundary. Official DGM vigilance is linked directly. A candidate feed path has been referenced publicly, but its response format, browser access, update semantics and reuse permission are not verified, so it is not consumed by the app. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
+The five weather-map selections now use ECMWF IFS gridded overlays when the current run metadata publishes the requested variable and a matching valid time; unavailable fields are clearly reported instead of silently substituting point data. Regional outlines are loaded from the Morocco administrative-boundary dataset maintained by zkousama/morocco-communes (HCP geographic codes with OpenStreetMap-derived geometry; ODbL attribution applies). The point-in-Morocco guard is still a coarse outline and is not yet validated against those region polygons. Official DGM vigilance remains linked directly because no authorized, stable machine-readable alert feed has been verified. The app also shows DGM-published observation-network totals, but does not claim to display live station measurements. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
 
 ## Languages
 
@@ -58,6 +58,16 @@ The interface includes English, French, Arabic (right-to-left), Spanish and Germ
 - Ensemble spread summary showing the range of precipitation-member frequencies and the across-system temperature envelope; these are guidance-spread indicators, not calibrated confidence scores.
 - Forecast date and time labels preserve the selected location's local forecast clock, independent of the device timezone.
 - Ensemble requests are deferred until the ensemble panel approaches the viewport to reduce initial mobile network and CPU load.
+
+
+
+## Advanced weather intelligence
+
+- Four-way deterministic comparison (ECMWF IFS HRES, NOAA GFS, DWD ICON and UKMO Global) aligned to the selected forecast hour, with missing models kept distinct from zero.
+- CAMS Global air-quality guidance for US AQI, PM2.5, PM10 and Saharan dust. These are atmospheric-model estimates, not local station measurements.
+- Hourly UV index plus daily UV maximum, sunrise and sunset from the selected weather forecast model.
+- Regional administrative outlines are a separate reference layer; they do not yet replace the coarse coordinate-coverage guard.
+- Weather map overlays use Open-Meteo's OM file protocol. Its upstream package is documented as under construction, so every variable is checked against the current run metadata and missing overlays fail closed.
 
 ## Reliability features
 
