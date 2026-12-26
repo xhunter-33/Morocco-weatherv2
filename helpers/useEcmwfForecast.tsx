@@ -74,9 +74,10 @@ async function fetchEnsembleModel(
   return { id: model.id, label: model.label, hourly };
 }
 
-export function useEnsembleForecast(latitude: number, longitude: number) {
+export function useEnsembleForecast(latitude: number, longitude: number, enabled = true) {
   return useQuery({
     queryKey: ["weather-ensemble", latitude, longitude],
+    enabled,
     queryFn: async ({ signal }) => {
       const results = await Promise.allSettled(
         ensembleModels.map(model => fetchEnsembleModel(latitude, longitude, model, signal)),
