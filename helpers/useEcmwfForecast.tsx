@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { getEcmwfForecast } from "../endpoints/ecmwf_GET.schema";
+import { getForecast, type ForecastModel } from "../endpoints/ecmwf_GET.schema";
 
-export function useEcmwfForecast(latitude: number, longitude: number) {
+export function useEcmwfForecast(latitude: number, longitude: number, model: ForecastModel) {
   return useQuery({
-    queryKey: ["ecmwf-forecast", latitude, longitude],
-    queryFn: ({ signal }) => getEcmwfForecast({ latitude, longitude }, { signal }),
+    queryKey: ["weather-forecast", latitude, longitude, model],
+    queryFn: ({ signal }) => getForecast({ latitude, longitude, model }, { signal }),
     staleTime: 15 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: (failureCount, error) => {
