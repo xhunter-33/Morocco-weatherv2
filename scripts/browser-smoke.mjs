@@ -113,6 +113,7 @@ try {
   const firstDayHours = legendPanel.locator('[class*="hours"] button');
   await firstDayHours.nth(1).waitFor({ timeout: 10000 });
   const selectedHourLabel = await firstDayHours.nth(1).getAttribute("aria-label");
+  const previousMapStatus = await mapStatus.textContent();
   await firstDayHours.nth(1).click();
   if (await firstDayHours.nth(1).getAttribute("aria-pressed") !== "true") {
     throw new Error("Selecting an hour did not update the timeline's selected state");
@@ -122,7 +123,11 @@ try {
   if (!selectedHour || !selectedReading?.includes(`T${selectedHour}:00`)) {
     throw new Error(`Selected map timeline hour did not sync to the point forecast: ${selectedHourLabel} / ${selectedReading}`);
   }
-  console.log("PASS day-grouped map timeline selects an hour and synchronizes the point forecast");
+  await page.waitForFunction(previous => {
+    const node = document.querySelector('[class*="weatherMapStamp"]');
+    return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent !== previous;
+  }, previousMapStatus, { timeout: 30000 });
+  console.log("PASS day-grouped map timeline updates both point forecast and ECMWF map frame");
   const layerCases = [
     { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C", variable: "temperature_2m" },
     { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s", variable: "wind_speed_10m" },
