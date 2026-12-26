@@ -122,7 +122,7 @@ function weatherIcon(code: number | null, size = 15) {
   if (code == null) return <Cloud size={size}/>;
   if (code === 0) return <Sun size={size}/>;
   if (code <= 2) return <CloudSun size={size}/>;
-  if (code === 3) return <Cloud size={15}/>;
+  if (code === 3) return <Cloud size={size}/>;
   if (code === 45 || code === 48) return <CloudFog size={size}/>;
   if ([51, 53, 55, 56, 57].includes(code)) return <CloudDrizzle size={size}/>;
   if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return <CloudRain size={size}/>;
@@ -455,7 +455,7 @@ export default function HomePage() {
         <div className={styles.brand}><div className={styles.brandMark}><Activity size={20}/></div><div><div className={styles.brandName}>MOROCCO<span>WX</span></div><div className={styles.brandSub}>FORECAST WORKSTATION</div></div></div>
         <div className={styles.modelStatus}><span className={styles.liveDot}/><span>{activeForecastModel.label}</span><span className={styles.modelResolution}>{activeForecastModel.resolution.toUpperCase()}</span></div>
         <div className={styles.headerActions}><Button variant="ghost" size="icon-sm" onClick={() => forecastQuery.refetch()} aria-label="Refresh forecast" disabled={forecastQuery.isFetching}><RefreshCw size={16}/></Button><Button variant="ghost" size="icon-sm" onClick={() => { setHelpOpen(true); setSettingsOpen(false); }} aria-label="Help and guide"><HelpCircle size={17}/></Button><Button variant="ghost" size="icon-sm" onClick={() => { setSettingsOpen(true); setHelpOpen(false); }} aria-label="Settings"><Settings size={17}/></Button><Button variant="ghost" size="icon" className={styles.mobileMenu} onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X size={19}/> : <Menu size={19}/>}</Button></div>
-        <div className={styles.topMeta}><span>MODEL DATA</span><strong>{forecast ? "LIVE FORECAST" : forecastQuery.isLoading ? "CONNECTING" : "UNAVAILABLE"}</strong><span className={styles.utc}>{forecast?.timezone_abbreviation ?? activeForecastModel.label}</span></div>
+        <div className={styles.topMeta}><span>MODEL DATA</span><strong>{forecast ? "MODEL FORECAST" : forecastQuery.isLoading ? "CONNECTING" : "UNAVAILABLE"}</strong><span className={styles.utc}>{forecast?.timezone_abbreviation ?? activeForecastModel.label}</span></div>
       </header>
 
       <section className={styles.workspace}>
