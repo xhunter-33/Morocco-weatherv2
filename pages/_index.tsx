@@ -65,19 +65,25 @@ const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; l
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
 ];
-const mapStyle = {
+const rasterMapStyle = (id: string, tileUrl: string, attribution: string) => ({
   version: 8 as const,
   sources: {
-    esri: {
+    [id]: {
       type: "raster" as const,
-      tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],
+      tiles: [tileUrl],
       tileSize: 256,
-      attribution: "Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, © OpenStreetMap contributors, and the GIS User Community",
+      attribution,
       maxzoom: 19,
     },
   },
-  layers: [{ id: "esri-world-topo", type: "raster" as const, source: "esri" }],
-};
+  layers: [{ id: `${id}-layer`, type: "raster" as const, source: id }],
+});
+const mapStyles = {
+  topographic: rasterMapStyle("esri-topographic", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", "Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, © OpenStreetMap contributors"),
+  satellite: rasterMapStyle("esri-imagery", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS community"),
+  street: rasterMapStyle("esri-street", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", "Street map © Esri, HERE, Garmin, OpenStreetMap contributors"),
+} as const;
+type BaseMapStyle = keyof typeof mapStyles;
 const forecastModels: { id: ForecastModel; label: string; resolution: string; description: string }[] = [
   { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES", resolution: "9 km", description: "Global · physics-based" },
   { id: "ncep_gfs_global", label: "NOAA GFS", resolution: "~22 km", description: "Global · independent US model" },
@@ -95,6 +101,7 @@ export default function HomePage() {
   const [locationStatus, setLocationStatus] = useState("Finding your location…");
   const [locationError, setLocationError] = useState("");
   const [layer, setLayer] = useState<Layer>("temperature");
+  const [baseMapStyle, setBaseMapStyle] = useState<BaseMapStyle>("topographic");
   const [hour, setHour] = useState(0);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -224,7 +231,7 @@ export default function HomePage() {
     if (!mapNode.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: mapNode.current,
-      style: mapStyle,
+      style: mapStyles.topographic,
       center: [-6.7, 31.7],
       zoom: 4.5,
       minZoom: 3,
@@ -240,39 +247,27 @@ export default function HomePage() {
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-    const cityMarkers: maplibregl.Marker[] = [];
     map.on("error", (event) => {
       console.warn("Morocco WX map resource error:", event.error || event);
     });
     map.on("load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
-      // DOM markers avoid style-layer event delegation and render reliably on
-      // mobile browsers with limited WebGL/worker resources.
-      moroccoLocations.forEach((location) => {
-        const markerElement = document.createElement("button");
-        markerElement.type = "button";
-        markerElement.title = location.name;
-        markerElement.setAttribute("aria-label", `Show forecast for ${location.name}`);
-        markerElement.style.cssText = "display:block;width:14px;height:14px;padding:0;border:2px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 6px #0009;cursor:pointer;touch-action:manipulation";
-        markerElement.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          setPlace(location);
-          setQuery("");
-          setSearchOpen(false);
-          setHour(0);
-          setSelectedDay(null);
-        });
-        cityMarkers.push(new maplibregl.Marker({ element: markerElement, anchor: "center" }).setLngLat(location.coords).addTo(map));
-      });
     });
     mapRef.current = map;
     return () => {
-      cityMarkers.forEach((marker) => marker.remove());
       map.remove();
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setStyle(mapStyles[baseMapStyle]);
+    map.once("style.load", () => {
+      map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 250 });
+    });
+  }, [baseMapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -309,7 +304,11 @@ export default function HomePage() {
 
         <div className={styles.mapArea}>
           <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
-
+          <div className={styles.baseMapSwitcher} role="group" aria-label="Choose map style">
+            <button type="button" className={baseMapStyle === "topographic" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "topographic"} onClick={() => setBaseMapStyle("topographic")}>Topo</button>
+            <button type="button" className={baseMapStyle === "satellite" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "satellite"} onClick={() => setBaseMapStyle("satellite")}>Satellite</button>
+            <button type="button" className={baseMapStyle === "street" ? styles.baseMapActive : ""} aria-pressed={baseMapStyle === "street"} onClick={() => setBaseMapStyle("street")}>Street</button>
+          </div>
         </div>
 
         <aside className={styles.detailPanel}>
