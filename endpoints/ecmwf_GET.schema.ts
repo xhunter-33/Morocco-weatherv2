@@ -3,8 +3,10 @@ import { z } from "zod";
 export const schema = z.object({
   latitude: z.number().min(23).max(36),
   longitude: z.number().min(-16.5).max(-1),
+  model: z.enum(["ecmwf_ifs_hres", "ncep_gfs_global", "icon_global", "ukmo_global_deterministic_10km", "ecmwf_aifs025_single", "cma_grapes_global"]),
 });
 
+export type ForecastModel = z.infer<typeof schema>["model"];
 export type InputType = z.infer<typeof schema>;
 
 const numericSeries = z.array(z.number().finite().nullable());
@@ -43,7 +45,7 @@ function assertAlignedSeries(times: string[], series: Record<string, number[] | 
   }
 }
 
-export const getEcmwfForecast = async (input: InputType, init?: RequestInit): Promise<OutputType> => {
+export const getForecast = async (input: InputType, init?: RequestInit): Promise<OutputType> => {
   const valid = schema.parse(input);
   const query = new URLSearchParams({
     latitude: String(valid.latitude),
@@ -55,9 +57,14 @@ export const getEcmwfForecast = async (input: InputType, init?: RequestInit): Pr
     wind_speed_unit: "kmh",
   });
 
+  const endpoint = valid.model === "ecmwf_ifs_hres"
+    ? "https://api.open-meteo.com/v1/ecmwf"
+    : "https://api.open-meteo.com/v1/forecast";
+  if (valid.model !== "ecmwf_ifs_hres") query.set("models", valid.model);
+
   const timeoutSignal = AbortSignal.timeout(15_000);
   const signal = init?.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
-  const response = await fetch(`https://api.open-meteo.com/v1/ecmwf?${query.toString()}`, {
+  const response = await fetch(`${endpoint}?${query.toString()}`, {
     ...init,
     method: "GET",
     headers: { Accept: "application/json", ...init?.headers },
@@ -65,13 +72,13 @@ export const getEcmwfForecast = async (input: InputType, init?: RequestInit): Pr
   });
 
   if (!response.ok) {
-    throw new Error(`ECMWF forecast provider returned ${response.status}. Please retry shortly.`);
+    throw new Error(`Weather model ${valid.model} returned ${response.status}. Please retry shortly.`);
   }
 
   const raw: unknown = await response.json();
   const parsed = forecastResponseSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error("The forecast provider returned data in an unexpected format.");
+    throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
   }
 
   assertAlignedSeries(parsed.data.hourly.time, {
