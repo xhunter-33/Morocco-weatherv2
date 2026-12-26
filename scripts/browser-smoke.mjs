@@ -241,6 +241,24 @@ try {
   await upperAirPanel.getByText("500 hPa geopotential height", { exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS lazy-loaded ECMWF upper-air panel renders pressure-level diagnostics");
 
+  const ensemblePanel = page.locator('[aria-label="Ensemble forecast probabilities"]');
+  await ensemblePanel.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="Ensemble forecast probabilities"]');
+    return !!panel && (panel.querySelectorAll('[class*="ensembleModel"]').length > 0 ||
+      /temporarily unavailable|No matching ensemble time/i.test(panel.textContent ?? ""));
+  }, null, { timeout: 45000 });
+  const ensembleRows = ensemblePanel.locator('[class*="ensembleModel"]');
+  if (await ensembleRows.count() > 0) {
+    const firstEnsembleRow = await ensembleRows.first().textContent() ?? "";
+    if (!firstEnsembleRow.includes("Rain next 24h") || !firstEnsembleRow.includes("Snow next 24h")) {
+      throw new Error("Ensemble outlook is missing separate rain and snow accumulation guidance");
+    }
+    console.log("PASS ensemble panel exposes separate rain and snowfall accumulation probabilities");
+  } else {
+    console.log("PASS ensemble panel reports unavailable guidance without blocking the primary forecast");
+  }
+
   const comparisonPanel = page.locator('[aria-label="Deterministic model comparison"]').first();
   await comparisonPanel.scrollIntoViewIfNeeded();
   await comparisonPanel.getByText("Six-model comparison", { exact: true }).waitFor({ timeout: 10000 });
