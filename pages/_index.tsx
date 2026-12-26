@@ -294,8 +294,8 @@ export default function HomePage() {
       const temperatures = readMembers("temperature_2m");
       const precipitation = readMembers("precipitation");
       const snowfall = readMembers("snowfall");
-      const rain24h = accumulationMembers("precipitation", 24);
-      const rain72h = accumulationMembers("precipitation", 72);
+      const rain24h = accumulationMembers("rain", 24);
+      const rain72h = accumulationMembers("rain", 72);
       const snow24h = accumulationMembers("snowfall", 24);
       const snow72h = accumulationMembers("snowfall", 72);
       const probability = (values: number[], predicate: (value: number) => boolean) =>
