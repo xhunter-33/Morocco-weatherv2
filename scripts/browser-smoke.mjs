@@ -98,9 +98,9 @@ try {
   }, null, { timeout: 30000 });
   await page.waitForFunction(() => {
     const responses = performance.getEntriesByType("resource").map(entry => entry.name);
-    return responses.some(url => url.includes("openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs") && url.endsWith(".om"));
+    return responses.some(url => url.includes("openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs") && url.includes(".om"));
   }, null, { timeout: 30000 });
-  const successfulWeatherGridFiles = weatherGridResponses.filter(item => item.url.endsWith(".om") && item.status >= 200 && item.status < 300);
+  const successfulWeatherGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
   if (!successfulWeatherGridFiles.length) {
     throw new Error(`Rain layer was selected but no successful ECMWF grid file loaded: ${JSON.stringify(weatherGridResponses.slice(0, 8))}`);
   }
