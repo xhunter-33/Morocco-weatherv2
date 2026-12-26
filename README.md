@@ -48,6 +48,10 @@ A diagnostic that is unavailable for a model is normalized to a null time series
 
 The precipitation layer uses ECMWF IFS gridded forecast tiles when the matching grid timestep is available. Temperature, wind, snow and cloud selections currently update the selected point forecast only; they are not full-map gridded overlays. Map taps and device location are checked against an approximate Morocco coverage outline, not an authoritative administrative boundary. Official DGM vigilance is linked directly. A candidate feed path has been referenced publicly, but its response format, browser access, update semantics and reuse permission are not verified, so it is not consumed by the app. See [the major-update roadmap](docs/MAJOR_UPDATE_ROADMAP.md).
 
+## Languages
+
+The interface includes English, French, Arabic (right-to-left), Spanish and German. Tamazight is included as an early beta with Tifinagh script support; untranslated interface copy falls back to English while the translation is completed and reviewed. The selected language is saved locally in the browser.
+
 ## Forecast exploration
 
 - Hourly precipitation chart for the next 24 visible forecast hours, with missing values kept distinct from zero.
