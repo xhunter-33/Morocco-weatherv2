@@ -226,14 +226,15 @@ export default function HomePage() {
           "circle-opacity": 0.96,
         },
       });
+      // Register layer-scoped handlers only after the style and layer exist.
+      map.on("click", "morocco-city-points", (event) => {
+        const cityName = event.features?.[0]?.properties?.name;
+        const selected = moroccoLocations.find((p) => p.name === cityName);
+        if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
+      });
+      map.on("mouseenter", "morocco-city-points", () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", "morocco-city-points", () => { map.getCanvas().style.cursor = ""; });
     });
-    map.on("click", "morocco-city-points", (event) => {
-      const cityName = event.features?.[0]?.properties?.name;
-      const selected = moroccoLocations.find((p) => p.name === cityName);
-      if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
-    });
-    map.on("mouseenter", "morocco-city-points", () => { map.getCanvas().style.cursor = "pointer"; });
-    map.on("mouseleave", "morocco-city-points", () => { map.getCanvas().style.cursor = ""; });
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };
   }, []);
