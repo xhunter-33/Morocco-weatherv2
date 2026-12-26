@@ -6,35 +6,45 @@ export const schema = z.object({
 });
 
 export type InputType = z.infer<typeof schema>;
-export type OutputType = {
-  latitude: number;
-  longitude: number;
-  timezone: string;
-  timezone_abbreviation: string;
-  utc_offset_seconds: number;
-  generationtime_ms: number;
-  hourly: {
-    time: string[];
-    temperature_2m: (number | null)[];
-    precipitation: (number | null)[];
-    rain: (number | null)[];
-    snowfall: (number | null)[];
-    wind_speed_10m: (number | null)[];
-    wind_direction_10m: (number | null)[];
-    cloud_cover: (number | null)[];
-  };
-  daily: {
-    time: string[];
-    temperature_2m_max: (number | null)[];
-    temperature_2m_min: (number | null)[];
-    precipitation_sum: (number | null)[];
-    snowfall_sum: (number | null)[];
-  };
-};
+
+const numericSeries = z.array(z.number().finite().nullable());
+
+export const forecastResponseSchema = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+  timezone: z.string().min(1),
+  timezone_abbreviation: z.string(),
+  utc_offset_seconds: z.number(),
+  generationtime_ms: z.number(),
+  hourly: z.object({
+    time: z.array(z.string()),
+    temperature_2m: numericSeries,
+    precipitation: numericSeries,
+    rain: numericSeries,
+    snowfall: numericSeries,
+    wind_speed_10m: numericSeries,
+    wind_direction_10m: numericSeries,
+    cloud_cover: numericSeries,
+  }),
+  daily: z.object({
+    time: z.array(z.string()),
+    temperature_2m_max: numericSeries,
+    temperature_2m_min: numericSeries,
+    precipitation_sum: numericSeries,
+    snowfall_sum: numericSeries,
+  }),
+});
+
+export type OutputType = z.infer<typeof forecastResponseSchema>;
+
+function assertAlignedSeries(times: string[], series: Record<string, number[] | (number | null)[]>) {
+  if (times.length === 0 || Object.values(series).some((values) => values.length !== times.length)) {
+    throw new Error("The forecast provider returned mismatched time-series data.");
+  }
+}
 
 export const getEcmwfForecast = async (input: InputType, init?: RequestInit): Promise<OutputType> => {
   const valid = schema.parse(input);
-  const params = new URLSearchParams({ latitude: String(valid.latitude), longitude: String(valid.longitude) });
   const query = new URLSearchParams({
     latitude: String(valid.latitude),
     longitude: String(valid.longitude),
@@ -44,18 +54,41 @@ export const getEcmwfForecast = async (input: InputType, init?: RequestInit): Pr
     timezone: "auto",
     wind_speed_unit: "kmh",
   });
+
+  const timeoutSignal = AbortSignal.timeout(15_000);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal;
   const response = await fetch(`https://api.open-meteo.com/v1/ecmwf?${query.toString()}`, {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(15000),
     ...init,
+    method: "GET",
+    headers: { Accept: "application/json", ...init?.headers },
+    signal,
   });
+
   if (!response.ok) {
     throw new Error(`ECMWF forecast provider returned ${response.status}. Please retry shortly.`);
   }
-  const raw = await response.json();
-  if (!raw?.hourly?.time || !raw?.daily?.time) {
-    throw new Error("The forecast provider returned incomplete data.");
+
+  const raw: unknown = await response.json();
+  const parsed = forecastResponseSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error("The forecast provider returned data in an unexpected format.");
   }
-  return raw as OutputType;
+
+  assertAlignedSeries(parsed.data.hourly.time, {
+    temperature_2m: parsed.data.hourly.temperature_2m,
+    precipitation: parsed.data.hourly.precipitation,
+    rain: parsed.data.hourly.rain,
+    snowfall: parsed.data.hourly.snowfall,
+    wind_speed_10m: parsed.data.hourly.wind_speed_10m,
+    wind_direction_10m: parsed.data.hourly.wind_direction_10m,
+    cloud_cover: parsed.data.hourly.cloud_cover,
+  });
+  assertAlignedSeries(parsed.data.daily.time, {
+    temperature_2m_max: parsed.data.daily.temperature_2m_max,
+    temperature_2m_min: parsed.data.daily.temperature_2m_min,
+    precipitation_sum: parsed.data.daily.precipitation_sum,
+    snowfall_sum: parsed.data.daily.snowfall_sum,
+  });
+
+  return parsed.data;
 };
