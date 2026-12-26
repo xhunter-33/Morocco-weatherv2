@@ -155,3 +155,74 @@ export function useSupplementalDiagnostics(latitude: number, longitude: number, 
     },
   });
 }
+
+
+export type UpperAirDiagnostics = {
+  time: string[];
+  temperature_850hPa: (number | null)[];
+  relative_humidity_850hPa: (number | null)[];
+  wind_speed_850hPa: (number | null)[];
+  wind_direction_850hPa: (number | null)[];
+  geopotential_height_500hPa: (number | null)[];
+  vertical_velocity_700hPa: (number | null)[];
+};
+
+export function useUpperAirDiagnostics(latitude: number, longitude: number, enabled = true) {
+  return useQuery({
+    queryKey: ["ecmwf-upper-air", latitude, longitude],
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<UpperAirDiagnostics> => {
+      const params = new URLSearchParams({
+        latitude: String(latitude),
+        longitude: String(longitude),
+        models: "ecmwf_ifs025",
+        hourly: [
+          "temperature_850hPa",
+          "relative_humidity_850hPa",
+          "wind_speed_850hPa",
+          "wind_direction_850hPa",
+          "geopotential_height_500hPa",
+          "vertical_velocity_700hPa",
+        ].join(","),
+        forecast_days: "7",
+        timezone: "auto",
+        cell_selection: "land",
+      });
+      const timeoutSignal = AbortSignal.timeout(15_000);
+      const requestSignal = AbortSignal.any([signal, timeoutSignal]);
+      const response = await fetch(`https://api.open-meteo.com/v1/ecmwf?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+        signal: requestSignal,
+      });
+      if (!response.ok) throw new Error(`ECMWF upper-air feed returned HTTP ${response.status}`);
+      const raw = await response.json() as { hourly?: Record<string, unknown> };
+      const hourly = raw.hourly;
+      if (!hourly || !Array.isArray(hourly.time) || hourly.time.length === 0) {
+        throw new Error("ECMWF upper-air feed returned no hourly timeline");
+      }
+      const time = hourly.time.filter((value): value is string => typeof value === "string");
+      if (time.length !== hourly.time.length) throw new Error("ECMWF upper-air feed returned an invalid timeline");
+      const readSeries = (key: keyof Omit<UpperAirDiagnostics, "time">) => {
+        const values = hourly[key];
+        if (!Array.isArray(values) || values.length !== time.length) return time.map(() => null);
+        return values.map(value => typeof value === "number" && Number.isFinite(value) ? value : null);
+      };
+      const result: UpperAirDiagnostics = {
+        time,
+        temperature_850hPa: readSeries("temperature_850hPa"),
+        relative_humidity_850hPa: readSeries("relative_humidity_850hPa"),
+        wind_speed_850hPa: readSeries("wind_speed_850hPa"),
+        wind_direction_850hPa: readSeries("wind_direction_850hPa"),
+        geopotential_height_500hPa: readSeries("geopotential_height_500hPa"),
+        vertical_velocity_700hPa: readSeries("vertical_velocity_700hPa"),
+      };
+      const available = Object.entries(result).filter(([key, values]) => key !== "time" && (values as (number | null)[]).some(value => value != null));
+      if (!available.length) throw new Error("ECMWF upper-air feed returned no numeric diagnostics");
+      return result;
+    },
+  });
+}

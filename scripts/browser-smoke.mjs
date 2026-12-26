@@ -94,16 +94,23 @@ try {
   const mapStatus = page.locator('[class*="weatherMapStamp"]');
   await page.waitForFunction(() => {
     const node = document.querySelector('[class*="weatherMapStamp"]');
-    return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes("rain");
+    const status = node?.textContent ?? "";
+    return status.includes("ECMWF IFS") && status.includes("rain") ||
+      /ECMWF grid times unavailable|No matching ECMWF grid time|ECMWF grid does not publish rain|Weather layer temporarily unavailable|Weather grid temporarily unavailable/i.test(status);
   }, null, { timeout: 30000 });
-  for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.status >= 200 && item.status < 300); attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 1000));
+  const rainStatusText = (await mapStatus.textContent()) ?? "";
+  if (rainStatusText.includes("ECMWF IFS") && rainStatusText.includes("rain")) {
+    for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.status >= 200 && item.status < 300); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    const successfulRainGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
+    if (!successfulRainGridFiles.length) {
+      throw new Error(`Rain grid was advertised but no ECMWF tile loaded: ${JSON.stringify(weatherGridResponses.slice(0, 12))}`);
+    }
+    console.log("PASS rain map layer selects its advertised ECMWF grid and the map tile data loads");
+  } else {
+    console.log("SKIP ECMWF rain raster tile assertion: provider metadata reports no matching rain grid for this run (" + rainStatusText + ")");
   }
-  const successfulRainGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
-  if (!successfulRainGridFiles.length) {
-    throw new Error(`Rain layer was selected but no successful ECMWF grid tile loaded: ${JSON.stringify(weatherGridResponses.slice(0, 12))}`);
-  }
-  console.log("PASS rain map layer selects its ECMWF grid and the map tile data loads");
 
   const timelineLayout = await legendPanel.locator('[class*="timeline"]').evaluate(node => getComputedStyle(node).flexDirection);
   const forecastDayRows = legendPanel.locator('[class*="hours"]');
@@ -180,6 +187,20 @@ try {
   console.log("PASS forecast timeline control renders and accepts keyboard input");
   await captureRuntime("timeline");
 
+  const selectedMapHour = page.locator('[aria-label="Map legend and forecast timeline"] [class*="hours"] button[aria-pressed="true"]').first();
+  const initialMapHour = (await selectedMapHour.textContent())?.trim();
+  const playAnimation = page.getByRole("button", { name: "Play forecast animation" });
+  await playAnimation.click();
+  const pauseAnimation = page.getByRole("button", { name: "Pause forecast animation" });
+  await pauseAnimation.waitFor({ timeout: 5000 });
+  await page.waitForFunction(before => {
+    const selected = document.querySelector('[aria-label="Map legend and forecast timeline"] [class*="hours"] button[aria-pressed="true"]');
+    return !!selected && selected.textContent?.trim() !== before;
+  }, initialMapHour, { timeout: 5000 });
+  await pauseAnimation.click();
+  console.log("PASS forecast playback advances map and point forecast frames and pauses on demand");
+
+
   const status = page.locator("[class*=\"topMeta\"] strong").first();
   await page.waitForFunction(() => {
     const node = document.querySelector('[class*="topMeta"] strong');
@@ -191,6 +212,29 @@ try {
   }
   console.log("PASS point forecast reaches the ready UI");
   await captureRuntime("live forecast");
+
+  const upperAirPanel = page.locator('[aria-label="Upper-air atmospheric analysis"]');
+  await upperAirPanel.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="Upper-air atmospheric analysis"]');
+    const status = panel?.querySelector('[class*="status"]')?.textContent?.trim();
+    return status === "MODEL DATA" || status === "UNAVAILABLE";
+  }, null, { timeout: 40000 });
+  const upperAirStatus = await upperAirPanel.locator('[class*="status"]').textContent();
+  if (upperAirStatus?.trim() !== "MODEL DATA") throw new Error("ECMWF upper-air panel did not load model data");
+  await upperAirPanel.getByText("850 hPa temperature", { exact: true }).waitFor({ timeout: 10000 });
+  await upperAirPanel.getByText("500 hPa geopotential height", { exact: true }).waitFor({ timeout: 10000 });
+  console.log("PASS lazy-loaded ECMWF upper-air panel renders pressure-level diagnostics");
+
+  const comparisonPanel = page.locator('[aria-label="Deterministic model comparison"]').first();
+  await comparisonPanel.scrollIntoViewIfNeeded();
+  await comparisonPanel.getByText("Six-model comparison", { exact: true }).waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => {
+    const panels = Array.from(document.querySelectorAll('[aria-label="Deterministic model comparison"]'));
+    return panels.some(panel => panel.querySelectorAll('[class*="dataRow"]').length > 0 || /temporarily unavailable/i.test(panel.textContent ?? ""));
+  }, null, { timeout: 40000 });
+  console.log("PASS six-model comparison panel renders with available model rows or graceful error state");
+
 
   await page.waitForTimeout(2500);
   const successfulTiles = tileResponses.filter(item => item.status >= 200 && item.status < 300);

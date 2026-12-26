@@ -16,6 +16,7 @@ import { Slider } from "../components/Slider";
 import ForecastAccuracy from "../components/ForecastAccuracy";
 import ModelComparison from "../components/ModelComparison";
 import AirQualityPanel from "../components/AirQualityPanel";
+import UpperAirPanel from "../components/UpperAirPanel";
 import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
 
@@ -251,19 +252,48 @@ export default function HomePage() {
         if (gap < nearestGap) { nearestGap = gap; nearestIndex = index; }
       });
       if (nearestGap > 6 * 60 * 60 * 1000) return null;
-      const readMembers = (variable: string) => Object.entries(dataset.hourly)
-        .filter(([key, values]) => (key === variable || key.startsWith(`${variable}_member`)) && Array.isArray(values))
-        .map(([, values]) => (values as unknown[])[nearestIndex])
+      const memberSeries = (variable: string) => Object.entries(dataset.hourly)
+        .filter(([key, values]) => new RegExp("^" + variable + "_member\\d+$").test(key) && Array.isArray(values))
+        .map(([, values]) => values as unknown[]);
+      const readMembers = (variable: string) => memberSeries(variable)
+        .map(values => values[nearestIndex])
         .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+      const accumulationMembers = (variable: string, hours: number) => {
+        const baseMs = Date.parse(dataset.hourly.time[nearestIndex]);
+        const futureIndices = dataset.hourly.time.map((time, index) => ({
+          index,
+          offset: Date.parse(time) - baseMs,
+        })).filter(point => point.offset > 0 && point.offset <= hours * 60 * 60 * 1000);
+        // Only calculate an hourly accumulation when the feed really supplies
+        // every future hour. Coarser or incomplete timelines are not summed
+        // as though each data point represented one hour.
+        if (futureIndices.length !== hours || futureIndices.some((point, index) => point.offset !== (index + 1) * 60 * 60 * 1000)) return [];
+        return memberSeries(variable)
+          .map(values => {
+            const window = futureIndices.map(point => values[point.index]);
+            if (window.some(value => typeof value !== "number" || !Number.isFinite(value))) return null;
+            return (window as number[]).reduce((sum, value) => sum + value, 0);
+          })
+          .filter((value): value is number => value != null && Number.isFinite(value));
+      };
       const temperatures = readMembers("temperature_2m");
       const precipitation = readMembers("precipitation");
       const snowfall = readMembers("snowfall");
+      const rain24h = accumulationMembers("precipitation", 24);
+      const rain72h = accumulationMembers("precipitation", 72);
+      const snow24h = accumulationMembers("snowfall", 24);
+      const snow72h = accumulationMembers("snowfall", 72);
       const probability = (values: number[], predicate: (value: number) => boolean) =>
         values.length ? Math.round(values.filter(predicate).length / values.length * 100) : null;
       const quantile = (values: number[], fraction: number) => {
         if (!values.length) return null;
         const sorted = [...values].sort((a, b) => a - b);
         return sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * fraction)))];
+      };
+      const range = (values: number[]) => {
+        const low = quantile(values, 0.1);
+        const high = quantile(values, 0.9);
+        return low == null || high == null ? null : low.toFixed(1) + "–" + high.toFixed(1);
       };
       return {
         id: dataset.id,
@@ -274,6 +304,13 @@ export default function HomePage() {
         precipitationChance: probability(precipitation, value => value > 0.1),
         snowChance: probability(snowfall, value => value > 0.1),
         freezingChance: probability(temperatures, value => value <= 0),
+        rain24hChance1: probability(rain24h, value => value >= 1),
+        rain24hChance10: probability(rain24h, value => value >= 10),
+        rain72hChance10: probability(rain72h, value => value >= 10),
+        snow24hChance1: probability(snow24h, value => value >= 1),
+        snow72hChance5: probability(snow72h, value => value >= 5),
+        rain24hRange: range(rain24h),
+        snow24hRange: range(snow24h),
       };
     }).filter((row): row is NonNullable<typeof row> => row !== null && row.members > 0);
   }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
@@ -288,6 +325,12 @@ export default function HomePage() {
       temperatureMax: highs.length ? Math.max(...highs) : null,
       systems: ensembleRows.length,
     };
+  }, [ensembleRows]);
+  const mountainSnowChanceRange = useMemo(() => {
+    const values = ensembleRows.map(row => row.snowChance).filter((value): value is number => value != null);
+    return values.length
+      ? Math.min(...values) + "–" + Math.max(...values) + "%"
+      : "Not available";
   }, [ensembleRows]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
@@ -395,25 +438,39 @@ export default function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
-        return response.json();
-      })
-      .then(data => {
-        if (Array.isArray(data.valid_times) && data.valid_times.length) {
-          setWeatherValidTimes(data.valid_times);
+    let cancelled = false;
+    const loadWeatherGridMetadata = async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const requestSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]);
+          const response = await fetch("https://openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs/latest.json", { signal: requestSignal });
+          if (!response.ok) throw new Error("Weather grid metadata returned " + response.status);
+          const data = await response.json();
+          const validTimes = Array.isArray(data.valid_times)
+            ? data.valid_times.filter((value: unknown): value is string => typeof value === "string")
+            : [];
+          if (!validTimes.length) throw new Error("Weather grid metadata did not include valid times");
+          if (cancelled) return;
+          setWeatherValidTimes(validTimes);
           setWeatherGridVariables(Array.isArray(data.variables) ? data.variables.filter((value: unknown): value is string => typeof value === "string") : []);
           setWeatherMapStatus("ECMWF grid ready");
-        } else setWeatherMapStatus("ECMWF grid times unavailable");
-      })
-      .catch(error => {
-        if (error.name !== "AbortError") {
-          console.warn("Morocco WX weather-grid metadata unavailable:", error);
-          setWeatherMapStatus("Weather grid temporarily unavailable");
+          return;
+        } catch (error) {
+          if (controller.signal.aborted || cancelled) return;
+          if (attempt === 2) {
+            console.warn("Morocco WX weather-grid metadata unavailable after retries:", error);
+            setWeatherMapStatus("Weather grid temporarily unavailable");
+            return;
+          }
+          await new Promise(resolve => window.setTimeout(resolve, 500 * (attempt + 1)));
         }
-      });
-    return () => controller.abort();
+      }
+    };
+    void loadWeatherGridMetadata();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -691,6 +748,7 @@ export default function HomePage() {
             <div className={styles.atmosphereHeading}><strong>{t("Atmospheric analysis")}</strong><span>{t("MODEL DIAGNOSTICS")}</span></div>
             <div className={styles.atmosphereGrid}>
               <div><span>{t("Sea-level pressure")}</span><strong>{selectedPressure == null ? "—" : `${Math.round(selectedPressure)} hPa`}</strong></div>
+              <div><span>{t("Model terrain elevation")}</span><strong>{typeof forecast?.elevation === "number" ? `${Math.round(forecast.elevation)} m` : "—"}</strong><small>90 m DEM reference</small></div>
               <div><span>{t("Relative humidity")}</span><strong>{selectedHumidity == null ? "—" : `${Math.round(selectedHumidity)}%`}</strong></div>
               <div><span>{t("Dew point")}</span><strong>{selectedDewPoint == null ? "—" : `${selectedDewPoint.toFixed(1)} °C`}</strong></div>
               <div><span>UV index</span><strong>{selectedUvIndex == null ? "—" : selectedUvIndex.toFixed(1)}</strong></div>
@@ -702,6 +760,20 @@ export default function HomePage() {
             </div>
             <p>Point forecast diagnostics for the selected location and forecast hour. Each field shows its source; GFS fallback values come from a separate model and may differ from the selected primary forecast. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
           </section>
+          {typeof forecast?.elevation === "number" && forecast.elevation >= 700 && <section className={styles.atmospherePanel} aria-label="Mountain weather intelligence">
+            <div className={styles.atmosphereHeading}><strong>Mountain conditions</strong><span>HIGH-ELEVATION POINT GUIDANCE</span></div>
+            <div className={styles.atmosphereGrid}>
+              <div><span>Model terrain elevation</span><strong>{Math.round(forecast.elevation)} m</strong><small>90 m DEM reference</small></div>
+              <div><span>Temperature</span><strong>{selectedTemp == null ? "—" : tempValue(selectedTemp)}</strong></div>
+              <div><span>Snowfall rate</span><strong>{selectedSnow == null ? "—" : selectedSnow.toFixed(2) + " cm/h"}</strong></div>
+              <div><span>Daily snowfall</span><strong>{(dailyRows.find(day => day.date === selectedDay) ?? dailyRows[0])?.snow == null ? "—" : ((dailyRows.find(day => day.date === selectedDay) ?? dailyRows[0])!.snow!.toFixed(1) + " cm")}</strong></div>
+              <div><span>Freezing level</span><strong>{selectedFreezingLevel.value == null ? "—" : Math.round(selectedFreezingLevel.value) + " m"}</strong><small>{selectedFreezingLevel.source}</small></div>
+              <div><span>Wind gusts</span><strong>{selectedGust == null ? "—" : windValue(selectedGust)}</strong></div>
+              <div><span>Snow probability range</span><strong>{mountainSnowChanceRange}</strong><small>Across available ensemble systems</small></div>
+            </div>
+            <p>Point guidance for this selected location and hour. Elevation uses the provider's terrain model; snow probabilities are raw ensemble frequencies, not calibrated local probabilities. This is not a trail, avalanche or route-safety assessment.</p>
+          </section>}
+          <UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>{t("Ensemble outlook")}</strong><span>{t("PROBABILISTIC GUIDANCE")}</span></div>
             <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${forecastLocalDate(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
@@ -725,15 +797,22 @@ export default function HomePage() {
                 return <article className={styles.ensembleModel} key={model.id}>
                   <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span></div>
                   <div className={styles.ensembleStats}>
-                    <div><span>{t("Precipitation chance")}</span><strong>{chance(model.precipitationChance)}</strong></div>
-                    <div><span>{t("Snow chance")}</span><strong>{chance(model.snowChance)}</strong></div>
-                    <div><span>{t("Below 0°C")}</span><strong>{chance(model.freezingChance)}</strong></div>
+                    <div><span>{t("Precipitation · selected hour")}</span><strong>{chance(model.precipitationChance)}</strong></div>
+                    <div><span>{t("Snow · selected hour")}</span><strong>{chance(model.snowChance)}</strong></div>
+                    <div><span>{t("Below 0°C · selected hour")}</span><strong>{chance(model.freezingChance)}</strong></div>
                     <div><span>Temperature · P10–P90</span><strong>{temperatureBand}</strong></div>
+                    <div><span>Rain next 24h · ≥1 mm</span><strong>{chance(model.rain24hChance1)}</strong></div>
+                    <div><span>Rain next 24h · ≥10 mm</span><strong>{chance(model.rain24hChance10)}</strong></div>
+                    <div><span>Rain next 72h · ≥10 mm</span><strong>{chance(model.rain72hChance10)}</strong></div>
+                    <div><span>Snow next 24h · ≥1 cm</span><strong>{chance(model.snow24hChance1)}</strong></div>
+                    <div><span>Snow next 72h · ≥5 cm</span><strong>{chance(model.snow72hChance5)}</strong></div>
+                    <div><span>Rain 24h · P10–P90</span><strong>{model.rain24hRange ? String(model.rain24hRange) + " mm" : "—"}</strong></div>
+                    <div><span>Snow 24h · P10–P90</span><strong>{model.snow24hRange ? String(model.snow24hRange) + " cm" : "—"}</strong></div>
                   </div>
                 </article>;
               })}
             </div>
-            <p className={styles.ensembleFootnote}>Percentages are raw ensemble-member frequencies for the selected time, not locally calibrated probabilities. P10–P90 shows the central 80% temperature range. Source: Open-Meteo ensemble data.</p>
+            <p className={styles.ensembleFootnote}>Percentages are raw member frequencies, not locally calibrated probabilities. Accumulation probabilities use complete 24- or 72-hour member windows from the selected forecast hour; incomplete windows are omitted. P10–P90 shows the central 80% range. Source: Open-Meteo ensemble data.</p>
           </section>
           <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
           <ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />

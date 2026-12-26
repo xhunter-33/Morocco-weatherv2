@@ -63,7 +63,12 @@ The interface includes English, French, Arabic (right-to-left), Spanish and Germ
 
 ## Advanced weather intelligence
 
-- Four-way deterministic comparison (ECMWF IFS HRES, NOAA GFS, DWD ICON and UKMO Global) aligned to the selected forecast hour, with missing models kept distinct from zero.
+- Six-model deterministic comparison now includes ECMWF IFS HRES, ECMWF AIFS, NOAA GFS, DWD ICON, UKMO Global and CMA GRAPES. The selected valid hour is aligned where model time steps permit; a separate spread summary shows model disagreement, not confidence.
+- Ensemble outlook adds member-based probabilities for 24-hour and 72-hour rain/snow accumulation thresholds plus P10–P90 accumulation ranges. Probabilities are raw member frequencies and are not locally calibrated.
+- Upper-air laboratory uses ECMWF IFS 0.25° pressure-level fields: 850 hPa temperature, humidity and wind; 700 hPa vertical velocity; and 500 hPa geopotential height. It is a separate ~25 km pressure-level feed, not the 9 km HRES surface grid.
+- Model terrain elevation is surfaced from the provider's default 90 m digital elevation model; it is a model downscaling reference, not a surveyed elevation for every mountain trail.
+
+- Six-model deterministic comparison with selected-time model disagreement ranges, while missing model values remain distinct from zero.
 - CAMS Global air-quality guidance for US AQI, PM2.5, PM10 and Saharan dust. These are atmospheric-model estimates, not local station measurements.
 - Hourly UV index plus daily UV maximum, sunrise and sunset from the selected weather forecast model.
 - Regional administrative outlines are a separate reference layer; they do not yet replace the coarse coordinate-coverage guard.

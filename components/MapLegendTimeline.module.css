@@ -15,3 +15,12 @@
 .empty{font-size:9px;color:#a9bbc4;align-self:center}
 @media(max-width:900px){.panel{grid-template-columns:1fr;gap:9px;padding:9px 10px}.legend{padding:0 0 8px;border-right:0;border-bottom:1px solid #3a505c}.legendHeading{margin-bottom:6px}.gradient{height:7px}.timeline{max-height:108px}.day{grid-template-columns:78px minmax(0,1fr);gap:7px}}
 @media(max-width:680px){.panel{left:8px;right:8px;bottom:8px;padding:8px;border-radius:11px}.hours button{width:27px;height:28px}.dayLabel{font-size:8px}.legendHeading strong{font-size:9px}.ticks{font-size:7px}}
+
+.playbackHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;color:#9fb5bf;font:8px ui-monospace,monospace;letter-spacing:.08em}
+.playbackButton{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:68px;height:25px;padding:0 9px;border:1px solid #55737f;border-radius:7px;background:#1c3744;color:#e2f0f1;font:9px ui-monospace,monospace;cursor:pointer}
+.playbackButton:hover:not(:disabled){background:#2a5360;border-color:#82c4bd}
+.playbackButton:disabled{opacity:.45;cursor:not-allowed}
+.playbackButton[aria-pressed="true"]{background:#3a6966;border-color:#9ad4c7}
+:global(.lightTheme) .playbackHeader{color:#617b84}
+:global(.lightTheme) .playbackButton{background:#edf5f4;border-color:#c1d5d6;color:#31545c}
+:global(.lightTheme) .playbackButton:hover:not(:disabled){background:#dcefeb;border-color:#79aaa5}

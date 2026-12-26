@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import { getColorScale } from "@openmeteo/weather-map-layer";
 import styles from "./MapLegendTimeline.module.css";
 
@@ -69,6 +70,8 @@ function dayLabel(date: string) {
 
 export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap, onSelectHour }: Props) {
   const selectedHourRef = useRef<HTMLButtonElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const currentHourIndex = useMemo(() => hours.findIndex(point => point.time === selectedTime), [hours, selectedTime]);
   const days = useMemo(() => {
     const grouped = new Map<string, HourPoint[]>();
     for (const hour of hours) {
@@ -82,6 +85,32 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
 
   const colorScale = useMemo(() => getColorScale(layer.mapVariable, darkMap), [layer.mapVariable, darkMap]);
   const gradient = useMemo(() => makeGradient(layer, darkMap), [layer, darkMap]);
+
+  useEffect(() => {
+    if (!playing || hours.length < 2) return;
+    const interval = window.setInterval(() => {
+      const current = hours.findIndex(point => point.time === selectedTime);
+      const next = current + 1;
+      if (next >= hours.length) {
+        setPlaying(false);
+        return;
+      }
+      const point = hours[next];
+      onSelectHour(point.index, point.time.slice(0, 10));
+    }, 900);
+    return () => window.clearInterval(interval);
+  }, [playing, hours, selectedTime, onSelectHour]);
+
+  const togglePlayback = () => {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    if (currentHourIndex >= hours.length - 1 && hours[0]) {
+      onSelectHour(hours[0].index, hours[0].time.slice(0, 10));
+    }
+    setPlaying(true);
+  };
 
   useEffect(() => {
     selectedHourRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
@@ -104,6 +133,12 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
         </div>
       </div>
       <div className={styles.timeline} aria-label="Choose forecast day and hour">
+        <div className={styles.playbackHeader}>
+          <span>FORECAST PLAYBACK · {hours.length} HOURS</span>
+          <button type="button" className={styles.playbackButton} onClick={togglePlayback} disabled={hours.length < 2} aria-label={playing ? "Pause forecast animation" : "Play forecast animation"} aria-pressed={playing}>
+            {playing ? <Pause size={12}/> : <Play size={12}/>}<span>{playing ? "Pause" : "Play"}</span>
+          </button>
+        </div>
         {days.length ? days.map(day => (
           <div className={styles.day} key={day.date}>
             <strong className={styles.dayLabel}>{dayLabel(day.date)}</strong>

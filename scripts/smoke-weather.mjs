@@ -271,3 +271,52 @@ try {
   console.error("FAIL CAMS air quality: " + (error instanceof Error ? error.message : String(error)));
   process.exitCode = 1;
 }
+
+
+async function testUpperAirDiagnostics() {
+  const fields = [
+    "temperature_850hPa", "relative_humidity_850hPa", "wind_speed_850hPa",
+    "wind_direction_850hPa", "geopotential_height_500hPa", "vertical_velocity_700hPa",
+  ];
+  const params = new URLSearchParams({
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
+    models: "ecmwf_ifs025",
+    hourly: fields.join(","),
+    forecast_days: "3",
+    timezone: "auto",
+    cell_selection: "land",
+  });
+  const response = await fetch("https://api.open-meteo.com/v1/ecmwf?" + params.toString(), {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw providerError("ECMWF upper-air diagnostics", response.status, body);
+  }
+  const data = await response.json();
+  const times = data.hourly?.time;
+  assert(Array.isArray(times) && times.length >= 24, "ECMWF upper-air diagnostics: timeline missing or too short");
+  for (const field of fields) {
+    const values = data.hourly[field];
+    assert(Array.isArray(values) && values.length === times.length, "ECMWF upper-air diagnostics: " + field + " timeline missing or mismatched");
+    assert(values.some(value => typeof value === "number" && Number.isFinite(value)), "ECMWF upper-air diagnostics: " + field + " has no numeric values");
+  }
+  assert(typeof data.elevation === "number" && Number.isFinite(data.elevation), "ECMWF upper-air diagnostics: model elevation missing");
+  console.log("PASS ECMWF IFS 0.25° upper-air pressure levels and model terrain elevation");
+}
+
+if (providerDailyLimitReached) {
+  console.warn("SKIP ECMWF upper-air diagnostics: Open-Meteo daily request quota was reached.");
+} else {
+  try {
+    await testUpperAirDiagnostics();
+  } catch (error) {
+    if (error instanceof ProviderDailyLimitError) console.warn("SKIP ECMWF upper-air diagnostics: " + error.message);
+    else {
+      console.error("FAIL ECMWF upper-air diagnostics: " + (error instanceof Error ? error.message : String(error)));
+      process.exitCode = 1;
+    }
+  }
+}

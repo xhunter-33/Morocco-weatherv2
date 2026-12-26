@@ -7,7 +7,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - React + TypeScript + Vite frontend with TanStack Query.
 - MapLibre map with Esri topographic, satellite and street basemaps.
 - Six selectable global deterministic forecast models through Open-Meteo: ECMWF IFS HRES, NOAA GFS, DWD ICON, UKMO Global, ECMWF AIFS and CMA GRAPES.
-- Seven ensemble model feeds, requested only when the ensemble panel approaches the viewport.
+- Seven ensemble model feeds, requested only when the ensemble panel approaches the viewport; member-based 24 h / 72 h precipitation and snowfall threshold frequencies and P10–P90 accumulation ranges are shown when complete windows are available.
 - Forty Moroccan city/town presets, map-coordinate selection and optional device geolocation.
 - An approximate Morocco coverage polygon guards map taps and device coordinates. It is not an authoritative administrative boundary.
 - ECMWF IFS precipitation raster shading is available when the selected forecast hour matches a published grid time. Temperature, wind, snowfall and cloud selections are point-forecast values, not gridded map overlays.
@@ -20,8 +20,13 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Request cancellation, timeouts, query caching and graceful error states.
 - WMO weather-code icons for current, hourly and daily forecasts.
 - Forecast date/time display preserves the selected location's local forecast clock independently of the device timezone.
+- Map timeline supports Play/Pause playback, advancing the selected model frame and point forecast together.
+- High-elevation locations (provider DEM elevation ≥700 m) receive a dedicated mountain-conditions panel with selected-hour snow, freezing-level and wind guidance plus ensemble snow-frequency spread.
 - Hourly precipitation chart for the first 24 visible forecast hours.
-- Ensemble spread summary shows raw precipitation-frequency ranges and an across-system temperature envelope. It is not a calibrated confidence score.
+- Ensemble guidance shows raw member-frequency probabilities for selected-hour precipitation/snow/freezing conditions, 24 h / 72 h rain and snow accumulation thresholds, and P10–P90 ranges. These are not locally calibrated probabilities.
+- Six-model deterministic comparison includes IFS HRES, AIFS, GFS, ICON, UKMO and CMA GRAPES, with selected-time model disagreement ranges. Disagreement is not a calibrated confidence score.
+- Upper-air laboratory uses ECMWF IFS 0.25° pressure-level temperature, humidity, wind, vertical velocity and geopotential height. This is a separate ~25 km global feed, not HRES 9 km surface output.
+- Model terrain elevation is surfaced from the provider's default 90 m DEM downscaling reference.
 - Accuracy leaderboard uses Day 1 rows consistently; detailed rows show separate matched sample counts for temperature, precipitation, wind and snowfall.
 - DGM alerts are linked directly to the official live vigilance page. The official page requires its own JavaScript service, and no stable public data endpoint has been verified for automatic in-app import; the app therefore does not fabricate or reuse stale alerts.
 - Service worker caches only the app shell and same-origin static assets; live forecast APIs and third-party map tiles are not cached as if current.
@@ -30,7 +35,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 
 ### Implemented in this update
 - All five map layer selections are wired to ECMWF IFS OM-file raster overlays. A variable is rendered only when the current metadata advertises it and a valid time matches the selected forecast hour; otherwise the layer is hidden and the UI reports why.
-- Added four-model deterministic comparison for ECMWF IFS HRES, NOAA GFS, DWD ICON and UKMO Global. Partial upstream failures remain visible as missing rows rather than being treated as zero.
+- Added six-model deterministic comparison for ECMWF IFS HRES, ECMWF AIFS, NOAA GFS, DWD ICON, UKMO Global and CMA GRAPES. Partial upstream failures remain visible as missing rows rather than being treated as zero.
 - Added CAMS Global current-condition guidance for US AQI, PM2.5, PM10 and Saharan dust, explicitly labelled as model estimates.
 - Added hourly UV index, daily maximum UV, sunrise and sunset to the selected model forecast.
 - Added Moroccan regional outline GeoJSON using HCP-coded administrative reference data with ODbL geometry attribution.
@@ -62,7 +67,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Validate city presets and map-tap coverage against that geometry.
 
 ### 4. Forecast provenance
-- A four-model comparison, UV index and daylight times are now included. Add model initialization/run timestamps only when the provider exposes them reliably; current responses expose forecast-valid times but not a dependable initialization timestamp.
+- A six-model comparison, UV index and daylight times are now included. Add model initialization/run timestamps only when the provider exposes them reliably; current responses expose forecast-valid times but not a dependable initialization timestamp.
 - Keep forecast values separate from observations, radar and official warnings.
 
 ### 5. Engineering verification
@@ -72,9 +77,14 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 
 ## Important limitations
 
+- Upper-air fields use ECMWF IFS 0.25° (~25 km), not native HRES 9 km. Pressure-level heights vary with atmospheric conditions.
+- Ensemble accumulation frequencies require complete 24 h / 72 h member windows; missing/incomplete windows are omitted. These raw frequencies are not calibrated local probabilities.
+- Model disagreement ranges summarize differences among model outputs; they do not estimate a statistical probability of forecast error.
+
 - The DGM panel opens the official source; it does not claim to display a live in-app mirror or live station readings.
 - Weather overlays are conditional on current ECMWF IFS metadata and valid-time coverage; the OM protocol package remains under construction.
 - Geographic containment is approximate until a vetted boundary dataset is integrated.
 - Accuracy scores are based on ERA5 reanalysis grid comparisons, not independent Moroccan station observations.
 - Ensemble frequencies and spread are not locally calibrated probabilities.
-- The timeline is a forecast, not live radar.
+- The timeline is a forecast, not live radar. Playback animates model forecast frames; it does not create or imply observed radar imagery.
+- Mountain conditions are point guidance at the selected coordinate, not a route/trail forecast or avalanche assessment.
