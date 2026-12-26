@@ -87,7 +87,7 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [enabled, locations]);
+  }, [enabled]);
 
   const regions = useMemo(() => Array.from(new Set(locations.map(x => x.region))).sort(), [locations]);
   const filtered = useMemo(() => rows.filter(row =>
