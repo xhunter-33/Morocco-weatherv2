@@ -62,7 +62,7 @@ const moroccoLocations: Place[] = [
 ];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: string[] }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: ["−5°", "5°", "15°", "25°", "35°"] },
-  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm", legend: ["0", "1", "5", "10", "25+"] }
+  { id: "precipitation", label: "Precipitation", icon: <CloudRain size={16}/>, unit: "mm", legend: ["0", "1", "5", "10", "25+"] },
   { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "km/h", legend: ["0", "10", "25", "50", "80+"] },
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
