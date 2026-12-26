@@ -16,6 +16,11 @@ const context = await browser.newContext({
 const page = await context.newPage();
 const pageErrors = [];
 const consoleErrors = [];
+await page.addInitScript(() => {
+  window.__runtimeErrors = [];
+  window.addEventListener("error", event => window.__runtimeErrors.push({ message: event.message, source: event.filename, line: event.lineno, column: event.colno, stack: event.error?.stack ?? "" }));
+  window.addEventListener("unhandledrejection", event => window.__runtimeErrors.push({ rejection: String(event.reason), stack: event.reason?.stack ?? "" }));
+});
 const tileResponses = [];
 const forecastResponses = [];
 const requestFailures = [];
@@ -95,7 +100,8 @@ try {
   }
   console.log(`PASS Esri basemap tiles loaded (${successfulTiles.length} successful responses)`);
 
-  if (pageErrors.length || consoleErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Console errors: ${JSON.stringify(consoleErrors)}`);
+  const windowErrors = await page.evaluate(() => window.__runtimeErrors ?? []);
+  if (pageErrors.length || consoleErrors.length || windowErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Window errors: ${JSON.stringify(windowErrors)}. Console errors: ${JSON.stringify(consoleErrors)}`);
   console.log("PASS no uncaught browser runtime errors");
 } finally {
   await browser.close();
