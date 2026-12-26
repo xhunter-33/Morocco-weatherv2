@@ -133,7 +133,7 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
         </div>
       </div>
       <div className={styles.timeline} aria-label="Choose forecast day and hour">
-        <div className={styles.timelineHeader}>
+        <div className={styles.playbackHeader}>
           <span>FORECAST PLAYBACK · {hours.length} HOURS</span>
           <button type="button" className={styles.playbackButton} onClick={togglePlayback} disabled={hours.length < 2} aria-label={playing ? "Pause forecast animation" : "Play forecast animation"} aria-pressed={playing}>
             {playing ? <Pause size={12}/> : <Play size={12}/>}<span>{playing ? "Pause" : "Play"}</span>
