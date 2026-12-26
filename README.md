@@ -24,6 +24,7 @@ Before publishing, run all quality gates:
 ```bash
 npm run typecheck
 npm run test:geo
+npm run test:specialist-api
 npm run build
 ```
 
