@@ -837,6 +837,7 @@ export default function HomePage() {
           <AdvancedOutlook
             key={`advanced-${place.coords[1]}-${place.coords[0]}`}
             point={{ latitude: place.coords[1], longitude: place.coords[0], name: place.name, elevation: forecast?.elevation }}
+            selectedTime={forecast?.hourly.time[selectedForecastIndex]}
             cape={selectedCape.value}
             cin={selectedCin.value}
             liftedIndex={selectedLiftedIndex.value}
