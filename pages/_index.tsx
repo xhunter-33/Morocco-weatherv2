@@ -17,7 +17,7 @@ import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
-type BaseMap = "dark" | "light" | "terrain" | "satellite";
+type BaseMap = "dark" | "light";
 type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
 
 const moroccoLocations: Place[] = [
@@ -69,11 +69,9 @@ const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; l
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
 ];
-const mapStyles: Record<BaseMap, { label: string; style: string | maplibregl.StyleSpecification }> = {
-  dark: { label: "Dark", style: "https://tiles.openfreemap.org/styles/dark" },
-  light: { label: "Light", style: "https://tiles.openfreemap.org/styles/positron" },
-  terrain: { label: "Terrain", style: { version: 8, sources: { topo: { type: "raster", tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenTopoMap contributors" } }, layers: [{ id: "topo", type: "raster", source: "topo", minzoom: 0, maxzoom: 17 }] } },
-  satellite: { label: "Satellite", style: { version: 8, sources: { imagery: { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, attribution: "Tiles © Esri" } }, layers: [{ id: "imagery", type: "raster", source: "imagery", minzoom: 0, maxzoom: 18 }] } },
+const mapStyles: Record<BaseMap, { label: string; style: string }> = {
+  dark: { label: "Black", style: "https://tiles.openfreemap.org/styles/dark" },
+  light: { label: "White", style: "https://tiles.openfreemap.org/styles/positron" },
 };
 const forecastModels: { id: ForecastModel; label: string; resolution: string; description: string }[] = [
   { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES", resolution: "9 km", description: "Global · physics-based" },
@@ -151,23 +149,12 @@ export default function HomePage() {
         el.textContent = p.name;
         el.setAttribute("aria-label", `Show forecast for ${p.name}`);
         el.title = p.name;
-        el.style.cssText = "background:#102c39;color:#dffaff;border:1px solid #4bcbd8;border-radius:999px;padding:5px 8px;font:600 10px system-ui;white-space:nowrap;box-shadow:0 2px 10px #0009;cursor:pointer;transition:all .15s ease";
+        el.style.cssText = "display:block;width:12px;height:12px;padding:0;border:2px solid #ffffff;border-radius:50%;background:#1677ff;box-shadow:0 0 0 3px #1677ff33,0 2px 8px #0008;cursor:pointer;";
         el.addEventListener("click", (event) => { event.stopPropagation(); setPlace(p); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); });
         return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(p.coords).addTo(map);
       });
-      const updateMarkerDensity = () => {
-        const showLabels = map.getZoom() >= 5.8;
-        markerRefs.current.forEach((marker, index) => {
-          const el = marker.getElement();
-          el.textContent = showLabels ? moroccoLocations[index].name : "";
-          el.style.width = showLabels ? "auto" : "10px";
-          el.style.height = showLabels ? "auto" : "10px";
-          el.style.padding = showLabels ? "5px 8px" : "0";
-          el.style.borderRadius = "999px";
-        });
-      };
-      map.on("zoom", updateMarkerDensity);
-      updateMarkerDensity();
+      // City markers stay as clean blue dots at every zoom level.
+
     });
     mapRef.current = map;
     return () => { markerRefs.current.forEach(marker => marker.remove()); markerRefs.current = []; map.remove(); mapRef.current = null; };
@@ -215,11 +202,8 @@ export default function HomePage() {
 
         <div className={styles.mapArea}>
           <div ref={mapNode} className={styles.mapCanvas} aria-label="Interactive map of Morocco"/>
-          <div className={styles.mapVignette}/>
-          <div className={styles.mapTopControls}><div className={styles.mapTitle}><span className={styles.mapEyebrow}>MOROCCO / NORTH AFRICA</span><strong>Weather map</strong></div><div className={styles.mapControlGroup}><span className={styles.mapControlLabel}>WEATHER</span><Select value={layer} onValueChange={v => setLayer(v as Layer)}><SelectTrigger className={styles.layerSelect}><SelectValue/></SelectTrigger><SelectContent>{layers.map(l => <SelectItem key={l.id} value={l.id}>{l.label}</SelectItem>)}</SelectContent></Select></div></div>
-          <div className={styles.baseMapSwitcher} aria-label="Base map style">{(Object.keys(mapStyles) as BaseMap[]).map(id => <button key={id} onClick={() => setBaseMap(id)} className={baseMap === id ? styles.baseMapActive : ""}>{mapStyles[id].label}</button>)}</div>
-          <div className={styles.mapCoordinates}><span className={styles.coordDot}/>{place.coords[1].toFixed(2)}°N&nbsp; {Math.abs(place.coords[0]).toFixed(2)}°W <span>·</span> {place.name}</div>
-          <div className={styles.mapLegend}><div className={styles.legendTitle}>{activeLayer.label.toUpperCase()} <span>{activeLayer.unit}</span></div><div className={`${styles.legendGradient} ${styles[`legend_${layer}`]}`}/><div className={styles.legendTicks}>{activeLayer.legend.map((t, i) => <span key={i}>{t}</span>)}</div></div>
+
+          <div className={styles.baseMapSwitcher} aria-label="Map appearance">{(Object.keys(mapStyles) as BaseMap[]).map(id => <button key={id} onClick={() => setBaseMap(id)} className={baseMap === id ? styles.baseMapActive : ""}>{mapStyles[id].label}</button>)}</div>
         </div>
 
         <aside className={styles.detailPanel}>
