@@ -53,6 +53,25 @@ function dateIndex(rawTimes: unknown, target?: string): number {
   if (!target || !Array.isArray(rawTimes)) return -1;
   return rawTimes.findIndex(value => typeof value === "string" && value.slice(0, 10) === target.slice(0, 10));
 }
+function utcDateFromForecastTime(value?: string, timezone = "Africa/Casablanca"): string {
+  if (!value) return "";
+  const [datePart, timePart = "00:00:00"] = value.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour = 0, minute = 0, second = 0] = timePart.split(":").map(Number);
+  if (![year, month, day, hour, minute, second].every(Number.isFinite)) return datePart;
+  const naiveUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(naiveUtc));
+    const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
+    const representedUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+    return new Date(naiveUtc - (representedUtc - naiveUtc)).toISOString().slice(0, 10);
+  } catch {
+    return datePart;
+  }
+}
 function sumWindow(series: Series | undefined, key: string, start: number, count: number): number | null {
   const data = values(series, key);
   if (start < 0 || data.length < start + count) return null;
@@ -106,9 +125,10 @@ function State({ loading, error, empty }: { loading: boolean; error: boolean; em
   return null;
 }
 
-export default function AdvancedOutlook({ point, selectedTime, cape, cin, liftedIndex, freezingLevel, rain, gust }: {
+export default function AdvancedOutlook({ point, selectedTime, timezone, cape, cin, liftedIndex, freezingLevel, rain, gust }: {
   point: Point;
   selectedTime?: string;
+  timezone?: string;
   cape?: number | null;
   cin?: number | null;
   liftedIndex?: number | null;
@@ -158,7 +178,8 @@ export default function AdvancedOutlook({ point, selectedTime, cape, cin, lifted
 
   const landIndex = nearestTimeIndex(land.data?.hourly?.time, selectedTime, 1.5);
   const marineIndex = nearestTimeIndex(marine.data?.hourly?.time, selectedTime, 3);
-  const floodIndex = dateIndex(flood.data?.daily?.time, selectedTime);
+  const floodUtcDate = utcDateFromForecastTime(selectedTime, timezone);
+  const floodIndex = dateIndex(flood.data?.daily?.time, floodUtcDate);
   const seasonalHourIndex = nearestTimeIndex(seasonal.data?.hourly?.time, selectedTime, 3);
   const seasonalDayIndex = dateIndex(seasonal.data?.daily?.time, selectedTime);
   const historyTime = Array.isArray(history.data?.hourly?.time) ? history.data.hourly.time : [];
@@ -246,11 +267,11 @@ export default function AdvancedOutlook({ point, selectedTime, cape, cin, lifted
       <div style={titleStyle}><span>River discharge & flood awareness</span><span style={statusStyle}>GLOFAS</span></div>
       <State loading={flood.isLoading} error={flood.isError} empty={flood.isSuccess && (floodIndex < 0 || dischargeMean == null && discharge[floodIndex] == null)}/>
       {flood.data && floodIndex >= 0 && (dischargeMean != null || discharge[floodIndex] != null) && <div style={gridStyle}>
-        <Tile label="Selected day · river discharge" value={fmt(dischargeMean ?? discharge[floodIndex], " m³/s", 2)}/>
+        <Tile label="Selected UTC day · river discharge" value={fmt(dischargeMean ?? discharge[floodIndex], " m³/s", 2)}/>
         <Tile label="Ensemble 25th–75th percentile" value={dischargeP25 == null || dischargeP75 == null ? "—" : fmt(dischargeP25, "", 2) + "–" + fmt(dischargeP75, " m³/s", 2)}/>
         <Tile label="Ensemble maximum" value={fmt(dischargeMax, " m³/s", 2)}/>
       </div>}
-      <p style={noteStyle}>GloFAS river-discharge output is catchment-scale guidance. A coordinate may not map to a representative river cell; no value does not mean no flood risk. This is not an official warning.</p>
+      <p style={noteStyle}>GloFAS discharge is daily UTC-based catchment guidance; the selected local forecast hour is mapped to its UTC date. A coordinate may not map to a representative river cell; no value does not mean no flood risk. This is not an official warning.</p>
     </section>
 
     <section style={panelStyle} aria-label="Seasonal and subseasonal outlook">
