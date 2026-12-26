@@ -60,7 +60,7 @@ try {
   await page.getByRole("button", { name: "Close" }).click();
   console.log("PASS help dialog opens and closes");
 
-  const timelineThumb = page.locator(".timeSlider [role=\"slider\"]").first();
+  const timelineThumb = page.locator("[class*=\"timeSlider\"] [role=\"slider\"]").first();
   await timelineThumb.waitFor({ timeout: 10000 });
   await timelineThumb.press("ArrowRight");
   console.log("PASS forecast timeline control renders and accepts keyboard input");
