@@ -96,10 +96,9 @@ try {
     const node = document.querySelector('[class*="weatherMapStamp"]');
     return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes("rain");
   }, null, { timeout: 30000 });
-  await page.waitForFunction(() => {
-    const responses = performance.getEntriesByType("resource").map(entry => entry.name);
-    return responses.some(url => url.includes("openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs") && url.includes(".om"));
-  }, null, { timeout: 30000 });
+  for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.status >= 200 && item.status < 300); attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
   const successfulWeatherGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
   if (!successfulWeatherGridFiles.length) {
     throw new Error(`Rain layer was selected but no successful ECMWF grid file loaded: ${JSON.stringify(weatherGridResponses.slice(0, 8))}`);
