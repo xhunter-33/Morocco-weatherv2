@@ -11,6 +11,7 @@ import { Activity, Cloud, CloudRain, CloudSnow, Compass, Crosshair, ChevronDown,
 import { useEcmwfForecast, useEnsembleForecast } from "../helpers/useEcmwfForecast";
 import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
+import ForecastAccuracy from "../components/ForecastAccuracy";
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
 type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
@@ -369,6 +370,7 @@ export default function HomePage() {
             </div>
             <p className={styles.ensembleFootnote}>Percentages are raw ensemble-member frequencies for the selected time, not locally calibrated probabilities. P10–P90 shows the central 80% temperature range. Source: Open-Meteo ensemble data.</p>
           </section>
+          <ForecastAccuracy latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? "Forecast for your device location" : locationStatus}</span><button type="button" onClick={requestLocation}>Locate me</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Official DGM weather warnings">
