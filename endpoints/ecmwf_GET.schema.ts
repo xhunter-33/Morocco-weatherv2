@@ -82,8 +82,8 @@ function nullableSeries(value: unknown, length: number): (number | null)[] {
   return Array.from({ length }, () => null);
 }
 
-function assertAlignedSeries(times: string[], series: Record<string, (number | null)[]>) {
-  if (times.length === 0 || Object.values(series).some((values) => values.length !== times.length)) {
+function assertAlignedSeries(times: string[], series: Record<string, unknown[]>) {
+  if (times.length === 0 || Object.values(series).some((values) => !Array.isArray(values) || values.length !== times.length)) {
     throw new Error("The forecast provider returned mismatched time-series data.");
   }
 }
