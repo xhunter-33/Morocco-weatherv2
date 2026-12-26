@@ -153,7 +153,7 @@ export default function AdvancedOutlook({ point, cape, cin, liftedIndex, freezin
       {discharge.length > 0 && <div style={gridStyle}>
         <Tile label="Next daily discharge" value={fmt(discharge[0], " m³/s", 2)}/>
         <Tile label="Forecast days returned" value={String(discharge.filter(v => v != null).length)}/>
-        <Tile label="Peak in returned period" value={fmt(Math.max(...discharge.filter((v): v is number => v != null)), " m³/s", 2)}/>
+        <Tile label="Peak in returned period" value={discharge.some(v => v != null) ? fmt(Math.max(...discharge.filter((v): v is number => v != null)), " m³/s", 2) : "—"}/>
       </div>}
       <p style={noteStyle}>GloFAS river-discharge model output is catchment-scale guidance. A coordinate may not map to a monitored river cell; no value does not mean no flood risk. This is not an official warning.</p>
     </section>
