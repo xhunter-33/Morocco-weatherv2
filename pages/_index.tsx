@@ -169,10 +169,10 @@ export default function HomePage() {
         type: "circle",
         source: "morocco-cities",
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 3, 7, 4.5, 12, 5.5],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 8, 7, 10, 12, 12],
           "circle-color": "#1677ff",
           "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 1.5,
+          "circle-stroke-width": 2,
           "circle-opacity": 0.96,
         },
       });
