@@ -237,3 +237,67 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .lightTheme .demoPill{background:#e5f2ef;border-color:#c7e0da;color:#36736c}
 .lightTheme .timelineLabel strong{color:#287b74}
 .lightTheme .hourCell svg,.lightTheme .dayIcon{color:#8d7948}
+
+
+/* Weather-layer picker and map-first results layout */
+.workspace{grid-template-columns:clamp(220px,19vw,276px) minmax(0,1fr);grid-template-rows:minmax(500px,58vh) auto;overflow-y:auto;overflow-x:hidden;align-content:start}
+.sidebar{grid-column:1;grid-row:1 / span 2}
+.mapArea{grid-column:2;grid-row:1;min-height:500px}
+.detailPanel{grid-column:2;grid-row:2;border-left:0;border-top:1px solid #2b414e;overflow:visible;display:block;padding:22px clamp(16px,2.4vw,30px) 26px}
+.weatherLayerPicker{position:absolute;z-index:8;top:58px;left:18px;width:208px}
+.weatherLayerTrigger{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #496675;border-radius:11px;background:#102431f2;color:#e9f3f5;box-shadow:0 8px 24px #0004;text-align:left;cursor:pointer;backdrop-filter:blur(12px)}
+.weatherLayerTrigger:hover{border-color:#77aaa5;background:#17333d}
+.weatherLayerTrigger>span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:3px}
+.weatherLayerTrigger small{font:8px var(--font-family-monospace);letter-spacing:.1em;color:#93b1b9}
+.weatherLayerTrigger strong{font-size:12px;color:#f1f7f7}
+.weatherLayerTrigger>svg{color:#a9c6c9;transition:transform .18s}
+.layerChevronOpen{transform:rotate(180deg)}
+.weatherLayerTriggerIcon{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#24434a;color:#a9ded5}
+.weatherLayerMenu{position:absolute;top:calc(100% + 7px);left:0;width:100%;padding:6px;border:1px solid #45616d;border-radius:12px;background:#112632f7;box-shadow:0 18px 40px #0008;backdrop-filter:blur(14px)}
+.weatherLayerMenu button{width:100%;display:flex;align-items:center;gap:9px;padding:10px 9px;border:0;border-radius:8px;background:transparent;color:#c7d6db;text-align:left;font-size:11px;cursor:pointer}
+.weatherLayerMenu button:hover{background:#1c3943}
+.weatherLayerMenu button.weatherLayerOptionActive{background:#20433f;color:#d7f2e9}
+.weatherLayerOptionIcon{width:19px;display:grid;place-items:center;color:#a9d8d2}
+.weatherLayerMenu button small{margin-left:auto;color:#91a9b3;font:9px var(--font-family-monospace)}
+.weatherLayerCheck{color:#a8e0cf;font-weight:800}
+.detailPanel .forecastExplorer,.detailPanel .atmospherePanel,.detailPanel .ensemblePanel,.detailPanel .weatherWatch{margin-bottom:17px}
+.detailPanel .forecastExplorer{padding:18px}
+.detailPanel .hourStrip{grid-template-columns:repeat(8,minmax(0,1fr))}
+.detailPanel .timeReadings{grid-template-columns:repeat(3,minmax(0,1fr))}
+.detailPanel .atmosphereGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.detailPanel .ensembleModels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.detailPanel .locationStatusLine{margin-top:4px}
+.lightTheme .weatherLayerTrigger{background:#f8fbfbee;border-color:#cbdadb;color:#304750}
+.lightTheme .weatherLayerTrigger:hover{background:#edf6f4;border-color:#8ebdb5}
+.lightTheme .weatherLayerTrigger small{color:#6d858e}
+.lightTheme .weatherLayerTrigger strong{color:#263f47}
+.lightTheme .weatherLayerTriggerIcon{background:#e1f1ed;color:#347a70}
+.lightTheme .weatherLayerMenu{background:#fbfdfdf7;border-color:#cfdddf;box-shadow:0 18px 40px #253e4a25}
+.lightTheme .weatherLayerMenu button{color:#405861}
+.lightTheme .weatherLayerMenu button:hover{background:#edf4f3}
+.lightTheme .weatherLayerMenu button.weatherLayerOptionActive{background:#e2f1ed;color:#276b63}
+.lightTheme .weatherLayerMenu button small{color:#718791}
+.lightTheme .weatherLayerOptionIcon,.lightTheme .weatherLayerCheck{color:#347d72}
+@media(max-width:1050px){
+  .workspace{grid-template-columns:220px minmax(0,1fr);grid-template-rows:minmax(480px,56vh) auto}
+  .sidebar{grid-column:1;grid-row:1 / span 2}
+  .mapArea{grid-column:2;grid-row:1;min-height:480px}
+  .detailPanel{grid-column:2;grid-row:2;display:block;padding:20px}
+  .detailPanel .hourStrip{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .detailPanel .atmosphereGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .detailPanel .ensembleModels{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .workspace{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+  .sidebar{display:none;position:absolute;grid-column:auto;grid-row:auto;top:59px;left:0;bottom:27px;width:min(290px,86vw)}
+  .sidebarOpen{display:flex}
+  .mapArea{order:0;min-height:480px;height:55vh;flex:none}
+  .detailPanel{order:1;grid-column:auto;grid-row:auto;display:block;padding:17px 13px 24px;overflow:visible}
+  .weatherLayerPicker{top:56px;left:10px;width:190px}
+  .baseMapSwitcher{top:12px;left:10px}
+  .weatherMapStamp{top:14px;right:10px;max-width:45%;font-size:7px;padding:6px 7px}
+  .detailPanel .hourStrip{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .detailPanel .timeReadings{grid-template-columns:1fr}
+  .detailPanel .atmosphereGrid{grid-template-columns:1fr 1fr}
+  .detailPanel .ensembleModels{grid-template-columns:1fr}
+}
