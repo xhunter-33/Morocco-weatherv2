@@ -96,14 +96,14 @@ try {
     const node = document.querySelector('[class*="weatherMapStamp"]');
     return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes("rain");
   }, null, { timeout: 30000 });
-  for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.status >= 200 && item.status < 300); attempt++) {
+  for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.url.includes("variable=rain") && item.status >= 200 && item.status < 300); attempt++) {
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
-  const successfulWeatherGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.status >= 200 && item.status < 300);
-  if (!successfulWeatherGridFiles.length) {
-    throw new Error(`Rain layer was selected but no successful ECMWF grid file loaded: ${JSON.stringify(weatherGridResponses.slice(0, 8))}`);
+  const successfulRainGridFiles = weatherGridResponses.filter(item => item.url.includes(".om") && item.url.includes("variable=rain") && item.status >= 200 && item.status < 300);
+  if (!successfulRainGridFiles.length) {
+    throw new Error(`Rain layer was selected but no successful rain-specific ECMWF grid file loaded: ${JSON.stringify(weatherGridResponses.slice(0, 12))}`);
   }
-  console.log("PASS rain map layer resolves to a real ECMWF grid file");
+  console.log("PASS rain map layer resolves to its own real ECMWF grid file");
 
   const timelineLayout = await legendPanel.locator('[class*="timeline"]').evaluate(node => getComputedStyle(node).flexDirection);
   const forecastDayRows = legendPanel.locator('[class*="hours"]');
@@ -145,6 +145,11 @@ try {
     if (!gradient.startsWith("linear-gradient")) throw new Error(`Invalid colour gradient for ${layerCase.label}: ${gradient}`);
     observedGradients.add(gradient);
     await page.waitForFunction(variable => { const node = document.querySelector('[class*="weatherMapStamp"]'); return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent?.includes(variable); }, layerCase.variable, { timeout: 30000 });
+    for (let attempt = 0; attempt < 30 && !weatherGridResponses.some(item => item.url.includes(".om") && item.url.includes(`variable=${layerCase.variable}`) && item.status >= 200 && item.status < 300); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    const layerGridLoaded = weatherGridResponses.some(item => item.url.includes(".om") && item.url.includes(`variable=${layerCase.variable}`) && item.status >= 200 && item.status < 300);
+    if (!layerGridLoaded) throw new Error(`${layerCase.label} selected but no successful ECMWF grid file loaded for ${layerCase.variable}: ${JSON.stringify(weatherGridResponses.slice(-12))}`);
   }
   if (observedGradients.size < 5) throw new Error("Weather layers do not have distinct colour gradients");
   console.log("PASS temperature, rain, wind, snow and cloud legends show distinct colour scales and units");
