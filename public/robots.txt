@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://xhunter-33.github.io/Morocco-weatherv2/sitemap.xml
