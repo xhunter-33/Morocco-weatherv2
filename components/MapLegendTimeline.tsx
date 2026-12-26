@@ -67,9 +67,14 @@ const cloudPalettes: Record<"light" | "dark", ColorStop[]> = {
 function makeGradient(layer: LayerInfo, darkMap: boolean) {
   const stops = layer.id === "clouds" ? cloudPalettes[darkMap ? "dark" : "light"] : palettes[layer.id];
   const span = layer.scaleMax - layer.scaleMin;
-  const cssStops = stops
-    .filter(([value]) => value >= layer.scaleMin && value <= layer.scaleMax)
-    .map(([value, color]) => `${color} ${((value - layer.scaleMin) / span) * 100}%`);
+  const visibleStops = stops.filter(([value]) => value <= layer.scaleMax);
+  const cssStops = visibleStops.map(([value, color], index) => {
+    const start = Math.max(0, Math.min(100, ((value - layer.scaleMin) / span) * 100));
+    const nextValue = visibleStops[index + 1]?.[0];
+    const end = nextValue == null ? 100 : Math.max(start, Math.min(100, ((nextValue - layer.scaleMin) / span) * 100));
+    // OM renders breakpoint palettes as discrete bands; keep the legend stepped too.
+    return `${color} ${start}% ${end}%`;
+  });
   return `linear-gradient(90deg,${cssStops.join(",")})`;
 }
 
