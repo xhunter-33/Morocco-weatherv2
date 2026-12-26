@@ -40,7 +40,10 @@ async function testModel(model) {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(25000),
   });
-  assert(response.ok, `${model.id}: API returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  if (!response.ok) {
+    const body = (await response.text()).slice(0, 300);
+    throw new Error(`${model.id}: API returned HTTP ${response.status}: ${body}`);
+  }
 
   const data = await response.json();
   assert(data && typeof data === "object", `${model.id}: response is not an object`);
