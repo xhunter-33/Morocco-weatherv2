@@ -121,10 +121,10 @@ try {
   console.log("PASS day-grouped map timeline selects an hour and synchronizes the point forecast");
   const layerCases = [
     { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C", variable: "temperature_2m" },
-    { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s" },
-    { name: /Snow.*cm\/h/, label: "Snow colour scale", unit: "cm/h" },
+    { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s", variable: "wind_speed_10m" },
+    { name: /Snow.*cm\/h/, label: "Snow colour scale", unit: "cm/h", variable: "snowfall" },
     { name: /Clouds.*%/, label: "Clouds colour scale", unit: "%", variable: "cloud_cover" },
-    { name: /Rain.*mm\/h/, label: "Rain colour scale", unit: "mm/h" },
+    { name: /Rain.*mm\/h/, label: "Rain colour scale", unit: "mm/h", variable: "rain" },
   ];
   const observedGradients = new Set([rainGradient]);
   for (const layerCase of layerCases) {
