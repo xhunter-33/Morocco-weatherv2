@@ -97,12 +97,14 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
 const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
 // Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
 const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
-  [-17.2, 21.0], [-13.0, 21.0], [-11.7, 22.4], [-11.5, 24.8],
-  [-10.5, 27.0], [-9.6, 29.2], [-9.9, 30.5], [-10.6, 31.8],
-  [-10.3, 33.1], [-9.2, 34.3], [-6.2, 36.1], [-5.4, 36.0],
-  [-4.8, 35.2], [-2.0, 35.3], [-1.0, 34.8], [-1.0, 32.0],
-  [-2.4, 30.0], [-3.8, 28.0], [-5.5, 26.0], [-8.0, 24.0],
-  [-10.5, 22.0], [-13.0, 21.0], [-17.2, 21.0],
+  [-17.2, 21.0], [-17.2, 23.3], [-17.2, 24.2], [-16.5, 26.0],
+  [-13.4, 27.2], [-12.0, 28.0], [-11.0, 29.0], [-10.2, 29.5],
+  [-10.0, 30.5], [-10.0, 31.5], [-9.5, 32.3], [-8.7, 33.25],
+  [-7.8, 33.6], [-7.0, 34.05], [-6.2, 35.5], [-5.95, 35.8],
+  [-5.3, 36.0], [-4.8, 35.2], [-4.0, 35.35], [-3.0, 35.4],
+  [-2.0, 35.3], [-1.0, 34.8], [-1.0, 32.0], [-2.4, 30.0],
+  [-3.8, 28.0], [-5.5, 26.0], [-8.0, 24.0], [-10.5, 22.0],
+  [-13.0, 21.0], [-17.2, 21.0],
 ];
 function isWithinMoroccoCoverage(longitude: number, latitude: number): boolean {
   if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false;
