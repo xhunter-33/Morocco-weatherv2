@@ -118,7 +118,8 @@ export default function HomePage() {
   const [windUnit, setWindUnit] = useState<"kmh" | "mph" | "ms">("kmh");
   const [rainUnit, setRainUnit] = useState<"mm" | "in">("mm");
   const [clockFormat, setClockFormat] = useState<"24" | "12">("24");
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">(() => typeof window !== "undefined" && window.localStorage.getItem("morocco-wx-theme") === "light" ? "light" : "dark");
+  useEffect(() => { if (typeof window !== "undefined") window.localStorage.setItem("morocco-wx-theme", theme); }, [theme]);
   const [forecastHours, setForecastHours] = useState<24 | 48>(48);
   const [forecastModel, setForecastModel] = useState<ForecastModel>("ecmwf_ifs_hres");
   const activeForecastModel = forecastModels.find(model => model.id === forecastModel)!;
