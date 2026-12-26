@@ -30,6 +30,7 @@ await page.addInitScript(() => {
 });
 const tileResponses = [];
 const forecastResponses = [];
+const weatherGridResponses = [];
 const requestFailures = [];
 page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
 page.on("console", message => { if (message.type() === "error" && !/429\s*\(Too Many Requests\)/i.test(message.text())) consoleErrors.push(message.text()); });
@@ -44,6 +45,9 @@ page.on("response", response => {
   }
   if (response.url().includes("open-meteo.com")) {
     forecastResponses.push({ status: response.status(), url: response.url() });
+  }
+  if (response.url().includes("openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs")) {
+    weatherGridResponses.push({ status: response.status(), url: response.url() });
   }
 });
 
@@ -87,6 +91,21 @@ try {
   if (!rainGradient.startsWith("linear-gradient") || !rainGradient.includes("rgba")) {
     throw new Error(`Rain legend gradient is missing or invalid: ${rainGradient}`);
   }
+  const mapStatus = page.locator('[class*="weatherMapStamp"]');
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[class*="weatherMapStamp"]');
+    return !!node && node.textContent?.includes("rain");
+  }, null, { timeout: 30000 });
+  await page.waitForFunction(() => {
+    const responses = performance.getEntriesByType("resource").map(entry => entry.name);
+    return responses.some(url => url.includes("openmeteo.s3.amazonaws.com/data_spatial/ecmwf_ifs") && url.endsWith(".om"));
+  }, null, { timeout: 30000 });
+  const successfulWeatherGridFiles = weatherGridResponses.filter(item => item.url.endsWith(".om") && item.status >= 200 && item.status < 300);
+  if (!successfulWeatherGridFiles.length) {
+    throw new Error(`Rain layer was selected but no successful ECMWF grid file loaded: ${JSON.stringify(weatherGridResponses.slice(0, 8))}`);
+  }
+  console.log("PASS rain map layer resolves to a real ECMWF grid file");
+
   const firstDayHours = legendPanel.locator('[class*="hours"] button');
   await firstDayHours.nth(1).waitFor({ timeout: 10000 });
   const selectedHourLabel = await firstDayHours.nth(1).getAttribute("aria-label");
