@@ -57,6 +57,7 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, onSelect
             <div className={styles.hours}>
               {day.points.map(point => {
                 const hour = point.time.slice(11, 13);
+                const hourLabel = Number(hour) === 0 ? "00" : String(Number(hour));
                 const selected = point.time === selectedTime;
                 return (
                   <button
@@ -68,7 +69,7 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, onSelect
                     title={dayLabel(day.date) + " · " + hour + ":00"}
                     onClick={() => onSelectHour(point.index, day.date)}
                   >
-                    {hour}
+                    {hourLabel}
                   </button>
                 );
               })}
