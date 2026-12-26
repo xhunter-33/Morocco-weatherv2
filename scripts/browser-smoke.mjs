@@ -110,12 +110,12 @@ try {
   if (timelineLayout !== "column" || await forecastDayRows.count() < 2) {
     throw new Error("Forecast days are not displayed as separate stacked day rows");
   }
-  const firstDayHours = legendPanel.locator('[class*="hours"] button');
-  await firstDayHours.nth(1).waitFor({ timeout: 10000 });
-  const selectedHourLabel = await firstDayHours.nth(1).getAttribute("aria-label");
+  const nextDayHours = legendPanel.locator('[class*="hours"]').nth(1).locator("button");
+  await nextDayHours.nth(12).waitFor({ timeout: 10000 });
+  const selectedHourLabel = await nextDayHours.nth(12).getAttribute("aria-label");
   const previousMapStatus = await mapStatus.textContent();
-  await firstDayHours.nth(1).click();
-  if (await firstDayHours.nth(1).getAttribute("aria-pressed") !== "true") {
+  await nextDayHours.nth(12).click();
+  if (await nextDayHours.nth(12).getAttribute("aria-pressed") !== "true") {
     throw new Error("Selecting an hour did not update the timeline's selected state");
   }
   const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
