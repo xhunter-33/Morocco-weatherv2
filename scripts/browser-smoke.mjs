@@ -222,7 +222,7 @@ try {
   await layerTrigger.click();
   await page.getByRole("button", { name: /Temperature.*°C/ }).click();
   const displayedTemperature = (await page.locator('[class*="readingMain"] strong').textContent())?.trim() ?? "";
-  if (!/^-?\\d+°C$/.test(displayedTemperature)) {
+  if (!/^-?\d+°C$/.test(displayedTemperature)) {
     throw new Error("Temperature display must show the rounded model value without an invented uncertainty band: " + displayedTemperature);
   }
   console.log("PASS temperature display shows the model value without a fabricated ±1° range");
