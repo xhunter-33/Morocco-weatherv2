@@ -187,3 +187,26 @@ for (const model of ensembleModels) {
 }
 if (process.exitCode) console.error("One or more live deterministic or ensemble API checks failed.");
 else console.log("All deterministic and seven global ensemble API smoke tests passed.");
+
+
+async function testAdministrativeBoundaries() {
+  const response = await fetch("https://communes.pages.dev/data/v1/geometry/regions.geojson", {
+    headers: { accept: "application/geo+json, application/json" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("Morocco region boundaries: HTTP " + response.status);
+  const data = await response.json();
+  assert(data?.type === "FeatureCollection", "Morocco region boundaries: GeoJSON FeatureCollection missing");
+  assert(Array.isArray(data.features) && data.features.length >= 10, "Morocco region boundaries: expected regional features missing");
+  for (const feature of data.features) {
+    assert(feature?.geometry && ["Polygon", "MultiPolygon"].includes(feature.geometry.type), "Morocco region boundaries: invalid polygon geometry");
+  }
+  console.log("PASS Morocco administrative boundaries: " + data.features.length + " regional polygons");
+}
+
+try {
+  await testAdministrativeBoundaries();
+} catch (error) {
+  console.error("FAIL Morocco administrative boundaries: " + (error instanceof Error ? error.message : String(error)));
+  process.exitCode = 1;
+}
