@@ -253,249 +253,7 @@ export default function HomePage() {
       });
       if (nearestGap > 6 * 60 * 60 * 1000) return null;
       const memberSeries = (variable: string) => Object.entries(dataset.hourly)
-        .filter(([key, values]) => new RegExp(`^${variable}_member\\d+import React, { useEffect, useMemo, useRef, useState } from "react";
-import * as maplibregl from "maplibre-gl";
-import { omProtocol, variableAvailable } from "@openmeteo/weather-map-layer";
-maplibregl.addProtocol("om", omProtocol);
-import type { Map as MapLibreMap } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-
-import { Button } from "../components/Button";
-import { Input } from "../components/Input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/Select";
-import styles from "./_index.module.css";
-import { Activity, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Compass, Crosshair, ChevronDown, Droplets, HelpCircle, LocateFixed, Map as MapIcon, Menu, RefreshCw, Search, Settings, Snowflake, Sun, Wind, X } from "lucide-react";
-import { useEcmwfForecast, useEnsembleForecast, useSupplementalDiagnostics } from "../helpers/useEcmwfForecast";
-import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
-import { Slider } from "../components/Slider";
-import ForecastAccuracy from "../components/ForecastAccuracy";
-import ModelComparison from "../components/ModelComparison";
-import AirQualityPanel from "../components/AirQualityPanel";
-import UpperAirPanel from "../components/UpperAirPanel";
-import MapLegendTimeline from "../components/MapLegendTimeline";
-import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
-
-type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
-type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
-
-const moroccoLocations: Place[] = [
-  { name: "Marrakech", region: "Marrakech-Safi", coords: [-7.99, 31.63], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Agadir", region: "Souss-Massa", coords: [-9.60, 30.43], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Casablanca", region: "Casablanca-Settat", coords: [-7.59, 33.57], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tangier", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.81, 35.76], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Fes", region: "Fès-Meknès", coords: [-5.00, 34.03], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Rabat", region: "Rabat-Salé-Kénitra", coords: [-6.84, 34.02], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Essaouira", region: "Marrakech-Safi", coords: [-9.77, 31.51], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Ouarzazate", region: "Drâa-Tafilalet", coords: [-6.91, 30.92], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Chefchaouen", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.27, 35.17], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Meknes", region: "Fès-Meknès", coords: [-5.55, 33.89], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tetouan", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.37, 35.57], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "El Jadida", region: "Casablanca-Settat", coords: [-8.50, 33.25], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Safi", region: "Marrakech-Safi", coords: [-9.24, 32.30], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Oujda", region: "Oriental", coords: [-1.91, 34.68], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Nador", region: "Oriental", coords: [-2.93, 35.17], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Al Hoceima", region: "Tanger-Tétouan-Al Hoceïma", coords: [-3.93, 35.25], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Kenitra", region: "Rabat-Salé-Kénitra", coords: [-6.58, 34.26], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Settat", region: "Casablanca-Settat", coords: [-7.62, 33.00], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Beni Mellal", region: "Béni Mellal-Khénifra", coords: [-6.35, 32.34], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Ifrane", region: "Fès-Meknès · Middle Atlas", coords: [-5.11, 33.53], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Midelt", region: "Drâa-Tafilalet", coords: [-4.74, 32.68], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Errachidia", region: "Drâa-Tafilalet", coords: [-4.43, 31.93], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Merzouga", region: "Drâa-Tafilalet · Sahara", coords: [-4.01, 31.10], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Zagora", region: "Drâa-Tafilalet", coords: [-5.84, 30.33], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tinghir", region: "Drâa-Tafilalet", coords: [-5.53, 31.51], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Taroudant", region: "Souss-Massa", coords: [-8.88, 30.47], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tiznit", region: "Souss-Massa", coords: [-9.73, 29.70], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Sidi Ifni", region: "Guelmim-Oued Noun", coords: [-10.17, 29.38], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Dakhla", region: "Dakhla-Oued Ed-Dahab", coords: [-15.96, 23.71], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Laayoune", region: "Laâyoune-Sakia El Hamra", coords: [-13.20, 27.15], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Guelmim", region: "Guelmim-Oued Noun", coords: [-10.06, 28.99], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Asilah", region: "Tanger-Tétouan-Al Hoceïma", coords: [-6.03, 35.47], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Larache", region: "Tanger-Tétouan-Al Hoceïma", coords: [-6.16, 35.19], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Taza", region: "Fès-Meknès", coords: [-4.01, 34.21], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Khouribga", region: "Béni Mellal-Khénifra", coords: [-6.91, 32.88], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Mohammedia", region: "Casablanca-Settat", coords: [-7.39, 33.69], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Azrou", region: "Fès-Meknès · Middle Atlas", coords: [-5.22, 33.43], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Imlil", region: "Marrakech-Safi · High Atlas", coords: [-7.92, 31.14], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-];
-const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: { value: number; label: string }[]; scaleMin: number; scaleMax: number; mapVariable: string }[] = [
-  { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: [{ value: -80, label: "-80" }, { value: -40, label: "-40" }, { value: -20, label: "-20" }, { value: 0, label: "0" }, { value: 20, label: "20" }, { value: 40, label: "40" }, { value: 50, label: "50+" }], scaleMin: -80, scaleMax: 50, mapVariable: "temperature_2m" },
-  { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [{ value: 0.01, label: "0" }, { value: 3, label: "3" }, { value: 6, label: "6" }, { value: 12, label: "12" }, { value: 20, label: "20" }, { value: 30, label: "30+" }], scaleMin: 0.01, scaleMax: 30, mapVariable: "rain" },
-  { id: "wind", label: "Wind", icon: <Wind size={16}/>, unit: "m/s", legend: [{ value: 0, label: "0" }, { value: 5, label: "5" }, { value: 10, label: "10" }, { value: 20, label: "20" }, { value: 40, label: "40+" }], scaleMin: 0, scaleMax: 40, mapVariable: "wind_speed_10m" },
-  { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm/h", legend: [{ value: 0, label: "0" }, { value: 10, label: "10" }, { value: 20, label: "20" }, { value: 40, label: "40" }, { value: 60, label: "60" }, { value: 100, label: "100+" }], scaleMin: 0, scaleMax: 100, mapVariable: "snowfall" },
-  { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: [{ value: 0, label: "0" }, { value: 10, label: "10" }, { value: 20, label: "20" }, { value: 30, label: "30" }, { value: 40, label: "40" }, { value: 50, label: "50" }, { value: 60, label: "60" }, { value: 70, label: "70" }, { value: 80, label: "80" }, { value: 90, label: "90+" }], scaleMin: 0, scaleMax: 90, mapVariable: "cloud_cover" },
-];
-const rasterMapStyle = (id: string, tileUrl: string, attribution: string) => ({
-  version: 8 as const,
-  sources: {
-    [id]: {
-      type: "raster" as const,
-      tiles: [tileUrl],
-      tileSize: 256,
-      attribution,
-      maxzoom: 19,
-    },
-  },
-  layers: [{ id: `${id}-layer`, type: "raster" as const, source: id }],
-});
-const mapStyles = {
-  topographic: rasterMapStyle("esri-topographic", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", "Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, © OpenStreetMap contributors"),
-  satellite: rasterMapStyle("esri-imagery", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS community"),
-  street: rasterMapStyle("esri-street", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", "Street map © Esri, HERE, Garmin, OpenStreetMap contributors"),
-} as const;
-type BaseMapStyle = keyof typeof mapStyles;
-const forecastModels: { id: ForecastModel; label: string; resolution: string; description: string }[] = [
-  { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES", resolution: "9 km", description: "Global · physics-based" },
-  { id: "ncep_gfs_global", label: "NOAA GFS", resolution: "~22 km", description: "Global · independent US model" },
-  { id: "icon_global", label: "DWD ICON Global", resolution: "~13 km", description: "Global · German model" },
-  { id: "ukmo_global_deterministic_10km", label: "UKMO Global", resolution: "10 km", description: "Global · UK Met Office" },
-  { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~28 km", description: "Global · AI forecast" },
-  { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
-];
-const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
-// Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
-const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
-  [-17.2, 21.0], [-17.2, 23.3], [-17.2, 24.2], [-16.5, 26.0],
-  [-13.4, 27.2], [-12.0, 28.0], [-11.0, 29.0], [-10.2, 29.5],
-  [-10.0, 30.5], [-10.0, 31.5], [-9.5, 32.3], [-8.7, 33.25],
-  [-7.8, 33.6], [-7.0, 34.05], [-6.2, 35.5], [-5.95, 35.8],
-  [-5.3, 36.0], [-4.8, 35.2], [-4.0, 35.35], [-3.0, 35.4],
-  [-2.0, 35.3], [-1.0, 34.8], [-1.0, 32.0], [-2.4, 30.0],
-  [-3.8, 28.0], [-5.5, 26.0], [-8.0, 24.0], [-10.5, 22.0],
-  [-13.0, 21.0], [-17.2, 21.0],
-];
-function isWithinMoroccoCoverage(longitude: number, latitude: number): boolean {
-  if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false;
-  let inside = false;
-  for (let i = 0, j = MOROCCO_COVERAGE_POLYGON.length - 1; i < MOROCCO_COVERAGE_POLYGON.length; j = i++) {
-    const [xi, yi] = MOROCCO_COVERAGE_POLYGON[i];
-    const [xj, yj] = MOROCCO_COVERAGE_POLYGON[j];
-    const crosses = (yi > latitude) !== (yj > latitude) &&
-      longitude < ((xj - xi) * (latitude - yi)) / ((yj - yi) || Number.EPSILON) + xi;
-    if (crosses) inside = !inside;
-  }
-  return inside;
-}
-function weatherIcon(code: number | null, size = 15) {
-  if (code == null) return <Cloud size={size}/>;
-  if (code === 0) return <Sun size={size}/>;
-  if (code <= 2) return <CloudSun size={size}/>;
-  if (code === 3) return <Cloud size={size}/>;
-  if (code === 45 || code === 48) return <CloudFog size={size}/>;
-  if ([51, 53, 55, 56, 57].includes(code)) return <CloudDrizzle size={size}/>;
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return <CloudRain size={size}/>;
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return <CloudSnow size={size}/>;
-  if ([95, 96, 99].includes(code)) return <CloudLightning size={size}/>;
-  return <Cloud size={size}/>;
-}
-
-function forecastLocalDate(value: string): Date {
-  const normalized = value.length === 10 ? value + "T12:00:00Z" : value.length === 16 ? value + ":00Z" : value + "Z";
-  return new Date(normalized);
-}
-
-function forecastTimeToEpoch(value: string, timezone: string): number {
-  const [datePart, timePart = "00:00:00"] = value.split("T");
-  const [year, month, day] = datePart.split("-").map(Number);
-  const [hour = 0, minute = 0, second = 0] = timePart.split(":").map(Number);
-  const naiveUtc = Date.UTC(year, month - 1, day, hour, minute, second);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(naiveUtc));
-  const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
-  const representedUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
-  return naiveUtc - (representedUtc - naiveUtc);
-}
-
-export default function HomePage() {
-  const mapNode = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
-  const ensemblePanelRef = useRef<HTMLElement | null>(null);
-  const [ensembleEnabled, setEnsembleEnabled] = useState(false);
-  const [mapStyleLoaded, setMapStyleLoaded] = useState(false);
-  const [weatherValidTimes, setWeatherValidTimes] = useState<string[]>([]);
-  const [weatherGridVariables, setWeatherGridVariables] = useState<string[]>([]);
-  const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
-  const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
-  const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
-  const [cityPickerOpen, setCityPickerOpen] = useState(false);
-  const [locationStatus, setLocationStatus] = useState("Finding your location…");
-  const [locationError, setLocationError] = useState("");
-  const [layer, setLayer] = useState<Layer>("temperature");
-  const [layerPickerOpen, setLayerPickerOpen] = useState(false);
-  const [baseMapStyle, setBaseMapStyle] = useState<BaseMapStyle>("topographic");
-  const [hour, setHour] = useState(0);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const [language, setLanguage] = useState<AppLanguage>(() => {
-    if (typeof window === "undefined") return "en";
-    const saved = window.localStorage.getItem("morocco-wx-language");
-    return languageOptions.some(option => option.value === saved) ? saved as AppLanguage : "en";
-  });
-  const t = (key: string) => translate(language, key);
-  useEffect(() => {
-    const selected = languageOptions.find(option => option.value === language)!;
-    document.documentElement.lang = language;
-    document.documentElement.dir = selected.dir;
-    document.documentElement.dataset.language = language;
-    window.localStorage.setItem("morocco-wx-language", language);
-  }, [language]);
-  const [temperatureUnit, setTemperatureUnit] = useState<"C" | "F">("C");
-  const [windUnit, setWindUnit] = useState<"kmh" | "mph" | "ms">("kmh");
-  const [rainUnit, setRainUnit] = useState<"mm" | "in">("mm");
-  const [clockFormat, setClockFormat] = useState<"24" | "12">("24");
-  const [theme, setTheme] = useState<"dark" | "light">(() => typeof window !== "undefined" && window.localStorage.getItem("morocco-wx-theme") === "light" ? "light" : "dark");
-  useEffect(() => { if (typeof window !== "undefined") window.localStorage.setItem("morocco-wx-theme", theme); }, [theme]);
-  const [forecastHours, setForecastHours] = useState<24 | 48>(48);
-  const [forecastModel, setForecastModel] = useState<ForecastModel>("ecmwf_ifs_hres");
-  const activeForecastModel = forecastModels.find(model => model.id === forecastModel)!;
-  const forecastQuery = useEcmwfForecast(place.coords[1], place.coords[0], forecastModel);
-  const forecast = forecastQuery.data;
-  const supplementalDiagnosticsQuery = useSupplementalDiagnostics(
-    place.coords[1], place.coords[0], forecastModel !== "ncep_gfs_global",
-  );
-  const supplementalDiagnostics = supplementalDiagnosticsQuery.data;
-  const ensembleQuery = useEnsembleForecast(place.coords[1], place.coords[0], ensembleEnabled);
-  useEffect(() => {
-    const panel = ensemblePanelRef.current;
-    if (!panel || ensembleEnabled) return;
-    if (typeof IntersectionObserver === "undefined") { setEnsembleEnabled(true); return; }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        setEnsembleEnabled(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: "300px 0px" });
-    observer.observe(panel);
-    return () => observer.disconnect();
-  }, [ensembleEnabled]);
-  const currentLocalHour = forecast ? new Date().toLocaleString("sv-SE", { timeZone: forecast.timezone }).replace(" ", "T").slice(0, 13) : "";
-  const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => t.slice(0, 13) >= currentLocalHour) : 0;
-  const firstIndex = Math.max(0, rawFirstIndex);
-  const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
-  const visibleHourIndices = useMemo(() => selectedDay && forecast ? forecast.hourly.time.map((time, index) => time.slice(0, 10) === selectedDay ? index : -1).filter(index => index >= 0) : hourIndices, [selectedDay, forecast?.hourly.time, hourIndices]);
-  const precipitationChartRows = useMemo(() => forecast?.hourly.time ? visibleHourIndices.slice(0, 24).map(index => ({
-    index,
-    amount: forecast.hourly.precipitation[index] ?? null,
-    time: forecast.hourly.time[index] ?? "",
-  })) : [], [visibleHourIndices, forecast?.hourly.precipitation, forecast?.hourly.time]);
-  const precipitationChartMax = Math.max(0.1, ...precipitationChartRows.map(row => row.amount ?? 0));
-  const hasPrecipitationChartValues = precipitationChartRows.some(row => row.amount != null);
-  const hourLabels = useMemo(() => visibleHourIndices.map(i => {
-    if (!forecast) return "--:--";
-    const [hours, minutes] = forecast.hourly.time[i].slice(11, 16).split(":").map(Number);
-    if (clockFormat === "24") return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-    return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
-  }), [visibleHourIndices, forecast?.hourly.time, clockFormat]);
-  const selectedForecastIndex = visibleHourIndices[hour] ?? 0;
-).test(key) && Array.isArray(values))
+        .filter(([key, values]) => new RegExp("^" + variable + "_member\\d+$").test(key) && Array.isArray(values))
         .map(([, values]) => values as unknown[]);
       const readMembers = (variable: string) => memberSeries(variable)
         .map(values => values[nearestIndex])
@@ -524,7 +282,7 @@ export default function HomePage() {
       const range = (values: number[]) => {
         const low = quantile(values, 0.1);
         const high = quantile(values, 0.9);
-        return low == null || high == null ? null : `${low.toFixed(1)}–${high.toFixed(1)}`;
+        return low == null || high == null ? null : low.toFixed(1) + "–" + high.toFixed(1);
       };
       return {
         id: dataset.id,
@@ -1004,13 +762,13 @@ export default function HomePage() {
                     <div><span>Rain next 72h · ≥10 mm</span><strong>{chance(model.rain72hChance10)}</strong></div>
                     <div><span>Snow next 24h · ≥1 cm</span><strong>{chance(model.snow24hChance1)}</strong></div>
                     <div><span>Snow next 72h · ≥5 cm</span><strong>{chance(model.snow72hChance5)}</strong></div>
-                    <div><span>Rain 24h · P10–P90</span><strong>{model.rain24hRange ? `${model.rain24hRange} mm` : "—"}</strong></div>
-                    <div><span>Snow 24h · P10–P90</span><strong>{model.snow24hRange ? `${model.snow24hRange} cm` : "—"}</strong></div>
+                    <div><span>Rain 24h · P10–P90</span><strong>{model.rain24hRange ? String(model.rain24hRange) + " mm" : "—"}</strong></div>
+                    <div><span>Snow 24h · P10–P90</span><strong>{model.snow24hRange ? String(model.snow24hRange) + " cm" : "—"}</strong></div>
                   </div>
                 </article>;
               })}
             </div>
-            <p className={styles.ensembleFootnote}>Percentages are raw member frequencies, not locally calibrated probabilities. Accumulation probabilities use complete 24- or 72-hour member windows from the selected forecast hour; unavailable or incomplete windows are omitted. P10–P90 shows the central 80% range. Source: Open-Meteo ensemble data.</p>
+            <p className={styles.ensembleFootnote}>Percentages are raw member frequencies, not locally calibrated probabilities. Accumulation probabilities use complete 24- or 72-hour member windows from the selected forecast hour; incomplete windows are omitted. P10–P90 shows the central 80% range. Source: Open-Meteo ensemble data.</p>
           </section>
           <ForecastAccuracy key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} />
           <ModelComparison key={`${place.coords[1]}-${place.coords[0]}`} latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
