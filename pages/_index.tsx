@@ -226,14 +226,19 @@ export default function HomePage() {
           "circle-opacity": 0.96,
         },
       });
-      // Register layer-scoped handlers only after the style and layer exist.
-      map.on("click", "morocco-city-points", (event) => {
-        const cityName = event.features?.[0]?.properties?.name;
-        const selected = moroccoLocations.find((p) => p.name === cityName);
-        if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
-      });
-      map.on("mouseenter", "morocco-city-points", () => { map.getCanvas().style.cursor = "pointer"; });
-      map.on("mouseleave", "morocco-city-points", () => { map.getCanvas().style.cursor = ""; });
+      // Use map-level hit testing instead of delegated layer listeners. This
+      // avoids MapLibre delegated-listener initialization races on mobile.
+    });
+    map.on("click", (event) => {
+      const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
+      const cityName = features[0]?.properties?.name;
+      const selected = moroccoLocations.find((p) => p.name === cityName);
+      if (selected) { setPlace(selected); setQuery(""); setSearchOpen(false); setHour(0); setSelectedDay(null); }
+    });
+    map.on("mousemove", (event) => {
+      const features = map.queryRenderedFeatures(event.point, { layers: ["morocco-city-points"] });
+      map.getCanvas().style.cursor = features.length ? "pointer" : "";
+    });
     });
     mapRef.current = map;
     return () => { map.remove(); mapRef.current = null; };
