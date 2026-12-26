@@ -96,7 +96,7 @@ try {
     const node = document.querySelector('[class*="weatherMapStamp"]');
     const status = node?.textContent ?? "";
     return status.includes("ECMWF IFS") && status.includes("rain") ||
-      /ECMWF grid times unavailable|No matching ECMWF grid time|ECMWF grid does not publish rain|Weather layer temporarily unavailable/i.test(status);
+      /ECMWF grid times unavailable|No matching ECMWF grid time|ECMWF grid does not publish rain|Weather layer temporarily unavailable|Weather grid temporarily unavailable/i.test(status);
   }, null, { timeout: 30000 });
   const rainStatusText = (await mapStatus.textContent()) ?? "";
   if (rainStatusText.includes("ECMWF IFS") && rainStatusText.includes("rain")) {
