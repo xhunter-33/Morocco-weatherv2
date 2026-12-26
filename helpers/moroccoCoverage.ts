@@ -4,9 +4,6 @@ type GeoJsonGeometry =
   | { type: "Polygon"; coordinates: Position[][] }
   | { type: "MultiPolygon"; coordinates: Position[][][] };
 
-type GeoJsonFeature = { type: "Feature"; geometry: GeoJsonGeometry | null };
-type GeoJsonCollection = { type: "FeatureCollection"; features: GeoJsonFeature[] };
-
 const EPSILON = 1e-9;
 
 function isPosition(value: unknown): value is Position {
@@ -87,7 +84,7 @@ export function isPointInGeoJsonBoundary(
   return usableGeometry ? false : null;
 }
 
-/** Approximate fallback used only until the official regional boundary payload is available. */
+/** Approximate fallback used only until the external regional boundary payload is available. */
 export function isWithinApproximateMoroccoCoverage(longitude: number, latitude: number): boolean {
   if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return false;
   const polygon: Position[] = [
