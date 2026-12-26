@@ -326,6 +326,12 @@ export default function HomePage() {
       systems: ensembleRows.length,
     };
   }, [ensembleRows]);
+  const mountainSnowChanceRange = useMemo(() => {
+    const values = ensembleRows.map(row => row.snowChance).filter((value): value is number => value != null);
+    return values.length
+      ? Math.min(...values) + "–" + Math.max(...values) + "%"
+      : "Not available";
+  }, [ensembleRows]);
   const selectedTemp = forecast?.hourly.temperature_2m[selectedForecastIndex];
   const selectedRain = forecast?.hourly.rain[selectedForecastIndex];
   const selectedPrecipitation = forecast?.hourly.precipitation[selectedForecastIndex];
@@ -740,6 +746,19 @@ export default function HomePage() {
             </div>
             <p>Point forecast diagnostics for the selected location and forecast hour. Each field shows its source; GFS fallback values come from a separate model and may differ from the selected primary forecast. CAPE and CIN indicate convective potential, not a guaranteed storm.</p>
           </section>
+          {typeof forecast?.elevation === "number" && forecast.elevation >= 700 && <section className={styles.atmospherePanel} aria-label="Mountain weather intelligence">
+            <div className={styles.atmosphereHeading}><strong>Mountain conditions</strong><span>HIGH-ELEVATION POINT GUIDANCE</span></div>
+            <div className={styles.atmosphereGrid}>
+              <div><span>Model terrain elevation</span><strong>{Math.round(forecast.elevation)} m</strong><small>90 m DEM reference</small></div>
+              <div><span>Temperature</span><strong>{selectedTemp == null ? "—" : tempValue(selectedTemp)}</strong></div>
+              <div><span>Snowfall rate</span><strong>{selectedSnow == null ? "—" : selectedSnow.toFixed(2) + " cm/h"}</strong></div>
+              <div><span>Daily snowfall</span><strong>{(dailyRows.find(day => day.date === selectedDay) ?? dailyRows[0])?.snow == null ? "—" : ((dailyRows.find(day => day.date === selectedDay) ?? dailyRows[0])!.snow!.toFixed(1) + " cm")}</strong></div>
+              <div><span>Freezing level</span><strong>{selectedFreezingLevel.value == null ? "—" : Math.round(selectedFreezingLevel.value) + " m"}</strong><small>{selectedFreezingLevel.source}</small></div>
+              <div><span>Wind gusts</span><strong>{selectedGust == null ? "—" : windValue(selectedGust)}</strong></div>
+              <div><span>Snow probability range</span><strong>{mountainSnowChanceRange}</strong><small>Across available ensemble systems</small></div>
+            </div>
+            <p>Point guidance for this selected location and hour. Elevation uses the provider's terrain model; snow probabilities are raw ensemble frequencies, not calibrated local probabilities. This is not a trail, avalanche or route-safety assessment.</p>
+          </section>}
           <UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} />
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>{t("Ensemble outlook")}</strong><span>{t("PROBABILISTIC GUIDANCE")}</span></div>
