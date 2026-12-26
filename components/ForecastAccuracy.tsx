@@ -185,7 +185,7 @@ async function calculateAccuracy(
 
   const successful = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
   const rows = successful.flat().filter(row =>
-    row.temperatureMae != null || row.precipitationMae != null || row.windMae != null,
+    row.temperatureMae != null || row.precipitationMae != null || row.windMae != null || row.snowfallMae != null,
   );
   if (!rows.length) throw new Error("No model archives had enough matching data for this location");
   return { rows, start, end, availableModels: successful.length };
