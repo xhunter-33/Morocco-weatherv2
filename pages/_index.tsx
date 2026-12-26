@@ -100,7 +100,7 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~28 km", description: "Global · AI forecast" },
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
-const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-16.5, 23.2], [-1.0, 36.1]];
+const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-17.2, 21.0], [-1.0, 36.0]];
 // Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
 const MOROCCO_COVERAGE_POLYGON: [number, number][] = [
   [-17.2, 21.0], [-17.2, 23.3], [-17.2, 24.2], [-16.5, 26.0],
