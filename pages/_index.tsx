@@ -71,7 +71,7 @@ const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; l
 ];
 const mapStyles = {
   dark: { label: "Black", style: "https://tiles.openfreemap.org/styles/dark" },
-  light: { label: "White", style: "https://tiles.openfreemap.org/styles/positron" },
+  light: { label: "White", style: "https://tiles.openfreemap.org/styles/bright" },
 } satisfies Record<BaseMap, { label: string; style: string }>;
 const forecastModels: { id: ForecastModel; label: string; resolution: string; description: string }[] = [
   { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES", resolution: "9 km", description: "Global · physics-based" },
@@ -151,12 +151,20 @@ export default function HomePage() {
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     const hidePlaceLabels = () => {
-      map.getStyle().layers?.forEach((layer) => {
-        if (layer.type === "symbol" && layer.layout?.["text-field"] !== undefined) {
-          map.setLayoutProperty(layer.id, "visibility", "none");
-        }
-      });
+      try {
+        const style = map.getStyle();
+        style.layers?.forEach((layer) => {
+          if (layer.type === "symbol") {
+            map.setLayoutProperty(layer.id, "visibility", "none");
+          }
+        });
+      } catch (error) {
+        console.warn("Could not hide basemap labels:", error);
+      }
     };
+    map.on("error", (event) => {
+      console.error("Morocco WX basemap error:", event.error || event);
+    });
     map.on("style.load", hidePlaceLabels);
     map.on("load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
