@@ -260,7 +260,7 @@ export default function HomePage() {
         .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
       const accumulationMembers = (variable: string, hours: number) => memberSeries(variable)
         .map(values => {
-          const window = values.slice(nearestIndex, nearestIndex + hours);
+          const window = values.slice(nearestIndex + 1, nearestIndex + 1 + hours);
           if (window.length !== hours || window.some(value => typeof value !== "number" || !Number.isFinite(value))) return null;
           return (window as number[]).reduce((sum, value) => sum + value, 0);
         })
