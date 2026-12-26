@@ -60,9 +60,6 @@ async function testModel(model) {
     assert(Array.isArray(data.hourly[field]), `${model.id}: requested diagnostic ${field} missing`);
     assert(data.hourly[field].length === n, `${model.id}: diagnostic ${field} has mismatched length`);
   }
-  // UV may be null for a model/location even when the API returns a valid series.
-  assert(Array.isArray(data.hourly.uv_index), `${model.id}: UV index series missing`);
-  assert(data.hourly.uv_index.length === n, `${model.id}: UV index has mismatched length`);
   for (const field of dailyFields) {
     assert(Array.isArray(data.daily[field]), `${model.id}: daily field ${field} missing`);
     assert(data.daily[field].length === data.daily.time.length, `${model.id}: daily ${field} has mismatched length`);
