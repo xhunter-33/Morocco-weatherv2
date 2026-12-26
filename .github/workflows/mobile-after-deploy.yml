@@ -1,0 +1,31 @@
+name: Mobile Browser Verification After Deploy
+
+on:
+  workflow_run:
+    workflows: ["Deploy Morocco Weather"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-browser:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out deployed source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app and browser-test dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test mobile browser flows against published website
+        run: node scripts/browser-smoke.mjs
