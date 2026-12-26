@@ -42,7 +42,7 @@ async function fetchEnsembleModel(
     latitude: String(latitude),
     longitude: String(longitude),
     models: model.id,
-    hourly: "temperature_2m,precipitation,snowfall",
+    hourly: "temperature_2m,precipitation,rain,snowfall",
     forecast_days: "7",
     timezone: "auto",
     cell_selection: "land",
