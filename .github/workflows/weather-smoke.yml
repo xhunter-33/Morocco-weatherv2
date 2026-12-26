@@ -8,6 +8,11 @@ on:
       - "scripts/browser-smoke.mjs"
       - ".github/workflows/weather-smoke.yml"
       - "endpoints/ecmwf_GET.schema.ts"
+      - "pages/**"
+      - "components/**"
+      - "helpers/**"
+      - "main.tsx"
+      - "package.json"
   workflow_dispatch:
 
 permissions:
