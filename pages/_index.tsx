@@ -69,22 +69,10 @@ const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; l
   { id: "snow", label: "Snow", icon: <Snowflake size={16}/>, unit: "cm", legend: ["0", "1", "5", "10", "20+"] },
   { id: "clouds", label: "Clouds", icon: <Cloud size={16}/>, unit: "%", legend: ["0", "25", "50", "75", "100"] },
 ];
-const rasterBaseStyle = (tileUrl: string) => ({
-  version: 8 as const,
-  sources: {
-    basemap: {
-      type: "raster" as const,
-      tiles: [tileUrl],
-      tileSize: 256,
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
-    },
-  },
-  layers: [{ id: "basemap", type: "raster" as const, source: "basemap", minzoom: 0, maxzoom: 19 }],
-});
 const mapStyles = {
-  dark: { label: "Black", style: rasterBaseStyle("https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png") },
-  light: { label: "White", style: rasterBaseStyle("https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png") },
-} satisfies Record<BaseMap, { label: string; style: ReturnType<typeof rasterBaseStyle> }>;
+  dark: { label: "Black", style: "https://tiles.openfreemap.org/styles/dark" },
+  light: { label: "White", style: "https://tiles.openfreemap.org/styles/positron" },
+} satisfies Record<BaseMap, { label: string; style: string }>;
 const forecastModels: { id: ForecastModel; label: string; resolution: string; description: string }[] = [
   { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES", resolution: "9 km", description: "Global · physics-based" },
   { id: "ncep_gfs_global", label: "NOAA GFS", resolution: "~22 km", description: "Global · independent US model" },
@@ -162,6 +150,14 @@ export default function HomePage() {
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), "bottom-right");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    const hidePlaceLabels = () => {
+      map.getStyle().layers?.forEach((layer) => {
+        if (layer.type === "symbol" && layer.layout?.["text-field"] !== undefined) {
+          map.setLayoutProperty(layer.id, "visibility", "none");
+        }
+      });
+    };
+    map.on("style.load", hidePlaceLabels);
     map.on("load", () => {
       map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
       markerRefs.current = moroccoLocations.map((p) => {
