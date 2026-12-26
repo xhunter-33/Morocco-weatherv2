@@ -370,7 +370,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:680px){
   .mapArea{min-height:570px;height:68vh}
   .mapCanvas :global(.maplibregl-ctrl-bottom-right),
-  .mapCanvas :global(.maplibregl-ctrl-bottom-left){bottom:168px}
+  .mapCanvas :global(.maplibregl-ctrl-bottom-left){bottom:190px}
   .weatherMapStamp{top:12px;right:9px;max-width:43%;font-size:7px}
   .baseMapSwitcher{top:57px}
 }
