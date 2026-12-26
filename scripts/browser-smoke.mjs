@@ -192,6 +192,29 @@ try {
   console.log("PASS point forecast reaches the ready UI");
   await captureRuntime("live forecast");
 
+  const upperAirPanel = page.locator('[aria-label="Upper-air atmospheric analysis"]');
+  await upperAirPanel.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="Upper-air atmospheric analysis"]');
+    const status = panel?.querySelector('[class*="status"]')?.textContent?.trim();
+    return status === "MODEL DATA" || status === "UNAVAILABLE";
+  }, null, { timeout: 40000 });
+  const upperAirStatus = await upperAirPanel.locator('[class*="status"]').textContent();
+  if (upperAirStatus?.trim() !== "MODEL DATA") throw new Error("ECMWF upper-air panel did not load model data");
+  await upperAirPanel.getByText("850 hPa temperature", { exact: true }).waitFor({ timeout: 10000 });
+  await upperAirPanel.getByText("500 hPa geopotential height", { exact: true }).waitFor({ timeout: 10000 });
+  console.log("PASS lazy-loaded ECMWF upper-air panel renders pressure-level diagnostics");
+
+  const comparisonPanel = page.locator('[aria-label="Deterministic model comparison"]');
+  await comparisonPanel.scrollIntoViewIfNeeded();
+  await comparisonPanel.getByText("Six-model comparison", { exact: true }).waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('[aria-label="Deterministic model comparison"]');
+    return !!panel && (panel.querySelectorAll('[class*="dataRow"]').length > 0 || /temporarily unavailable/i.test(panel.textContent ?? ""));
+  }, null, { timeout: 40000 });
+  console.log("PASS six-model comparison panel renders with available model rows or graceful error state");
+
+
   await page.waitForTimeout(2500);
   const successfulTiles = tileResponses.filter(item => item.status >= 200 && item.status < 300);
   if (successfulTiles.length === 0) {
