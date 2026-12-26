@@ -13,11 +13,11 @@ type Props = {
 };
 
 const gradients: Record<LayerId, string> = {
-  temperature: "linear-gradient(90deg,#426fbd 0%,#54b9c2 25%,#9bcf8b 48%,#f0d36c 68%,#e98b50 84%,#c94c55 100%)",
-  precipitation: "linear-gradient(90deg,#203f75 0%,#287fc1 28%,#39bfd0 58%,#8ce0c5 82%,#e7f4c7 100%)",
-  wind: "linear-gradient(90deg,#3a9b91 0%,#7caa9e 28%,#8c9fd0 58%,#a77bc2 80%,#d77e9b 100%)",
-  snow: "linear-gradient(90deg,#536f9d 0%,#83b6df 45%,#d6efff 78%,#ffffff 100%)",
-  clouds: "linear-gradient(90deg,#263e53 0%,#60798f 35%,#9eafbc 70%,#e0e7ec 100%)",
+  temperature: "linear-gradient(90deg,#2363fb 0%,#66abf5 16.7%,#72e8a5 33.3%,#09bf24 50%,#60c000 66.7%,#ffff00 75%,#ffb700 83.3%,#ff3700 91.7%,#93001a 100%)",
+  precipitation: "linear-gradient(90deg,#85ccfa 0%,#0000ff 18%,#0a940a 34%,#c5ec03 52%,#ffee00 65%,#ffaa00 78%,#ff4400 91%,#ff0000 100%)",
+  wind: "linear-gradient(90deg,#339baf 0%,#229f64 25%,#40a400 42%,#d3db00 60%,#ffa500 72%,#ff3700 82%,#800080 92%,#740253 100%)",
+  snow: "linear-gradient(90deg,#ffffff 0%,#4cd8fb 10%,#2b88fc 22%,#0000ff 34%,#00dada 48%,#00b400 62%,#ffff00 78%,#ff8000 90%,#ff0000 100%)",
+  clouds: "linear-gradient(90deg,rgba(31,43,64,.12) 0%,rgba(59,71,89,.4) 22%,rgba(120,131,148,.55) 48%,rgba(177,183,193,.7) 72%,rgba(226,232,239,.93) 100%)",
 };
 
 function dayLabel(date: string) {
