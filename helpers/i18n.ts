@@ -49,7 +49,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
     "LOCAL FORECAST · SELECT LOCATION":"توقعات محلية · اختر الموقع","MODEL DATA":"بيانات النموذج","MODEL FORECAST":"توقعات النموذج",
     "CONNECTING":"جارٍ الاتصال","UNAVAILABLE":"غير متاح","Help and guide":"المساعدة والدليل","Refresh forecast":"تحديث التوقعات",
     "Choose a Moroccan location":"اختر موقعاً في المغرب","Explore the forecast timeline":"استكشف الجدول الزمني للتوقعات",
-    "Switch weather layers":"تبديل طبقات الطقس","Change the map":"تغيير الخريطة","Understand the data":"فهم البيانات",
+    "Change the map":"تغيير الخريطة","Understand the data":"فهم البيانات",
     "Choose a location below the map using the location selector or search for a Moroccan town. All results update to that exact point.":"اختر موقعاً أسفل الخريطة أو ابحث عن مدينة مغربية. ستُحدَّث جميع النتائج وفق ذلك الموقع.",
     "Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.":"حرّك شريط الساعات أو اختر ساعة محددة. ستُحدَّث بيانات الأمطار والثلوج والرياح وفق الوقت المختار.",
     "Switch weather layers":"تبديل طبقات الطقس","Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.":"اختر طبقة الطقس من الزر أعلى الخريطة. تتغير توقعات الموقع التفصيلية حسب العنصر المختار. تُعرض على الخريطة الطبقات التي تتوفر لها بيانات شبكية موثوقة فقط.",
