@@ -14,6 +14,7 @@ const numericSeries = z.array(z.number().finite().nullable());
 const hourlySchema = z.object({
   time: z.array(z.string()),
   temperature_2m: numericSeries,
+  weather_code: numericSeries,
   precipitation: numericSeries,
   rain: numericSeries,
   snowfall: numericSeries,
