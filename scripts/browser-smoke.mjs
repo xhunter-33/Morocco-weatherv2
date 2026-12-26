@@ -57,6 +57,11 @@ try {
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
 
+  await page.getByRole("button", { name: "Show all Morocco" }).click();
+  await page.getByRole("button", { name: "Show forecast for Marrakech" }).click();
+  await page.getByRole("heading", { name: "Marrakech", exact: true }).waitFor({ timeout: 10000 });
+  console.log("PASS map city marker tap selects the forecast location");
+
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: /Rain/ }).first().click();
   await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
@@ -102,6 +107,20 @@ try {
 
   const windowErrors = await page.evaluate(() => window.__runtimeErrors ?? []);
   if (pageErrors.length || consoleErrors.length || windowErrors.length) throw new Error(`Browser runtime errors: ${JSON.stringify(pageErrors)}. Window errors: ${JSON.stringify(windowErrors)}. Console errors: ${JSON.stringify(consoleErrors)}`);
+  for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(350);
+    const metrics = await page.evaluate(() => ({
+      width: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      mapWidth: document.querySelector(".maplibregl-canvas")?.getBoundingClientRect().width ?? 0,
+    }));
+    if (metrics.scrollWidth > metrics.width + 1 || metrics.mapWidth < 280) {
+      throw new Error(`Mobile layout overflow or collapsed map at ${viewport.width}px: ${JSON.stringify(metrics)}`);
+    }
+    console.log(`PASS responsive mobile layout at ${viewport.width}px`);
+  }
+
   console.log("PASS no uncaught browser runtime errors");
 } finally {
   await browser.close();
