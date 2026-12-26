@@ -80,8 +80,46 @@ try {
 
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
-  await page.getByRole("button", { name: /Precipitation.*mm/ }).click();
-  await page.getByText("PRECIPITATION", { exact: true }).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /Rain.*mm\\/h/ }).click();
+  await page.getByText("RAIN", { exact: true }).waitFor({ timeout: 10000 });
+  const legendPanel = page.locator('section[aria-label="Map legend and forecast timeline"]');
+  await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 10000 });
+  const rainGradient = await legendPanel.locator(".gradient").evaluate(node => getComputedStyle(node).backgroundImage);
+  if (!rainGradient.startsWith("linear-gradient") || !rainGradient.includes("rgba")) {
+    throw new Error(`Rain legend gradient is missing or invalid: ${rainGradient}`);
+  }
+  const firstDayHours = legendPanel.locator(".hours button");
+  await firstDayHours.nth(1).waitFor({ timeout: 10000 });
+  const selectedHourLabel = await firstDayHours.nth(1).getAttribute("aria-label");
+  await firstDayHours.nth(1).click();
+  if (await firstDayHours.nth(1).getAttribute("aria-pressed") !== "true") {
+    throw new Error("Selecting an hour did not update the timeline's selected state");
+  }
+  const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
+  const selectedHour = selectedHourLabel?.match(/(\\d{2}):00$/)?.[1];
+  if (!selectedHour || !selectedReading?.includes(`T${selectedHour}:00`)) {
+    throw new Error(`Selected map timeline hour did not sync to the point forecast: ${selectedHourLabel} / ${selectedReading}`);
+  }
+  console.log("PASS day-grouped map timeline selects an hour and synchronizes the point forecast");
+  const layerCases = [
+    { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C" },
+    { name: /Wind.*m\\/s/, label: "Wind colour scale", unit: "m/s" },
+    { name: /Snow.*cm\\/h/, label: "Snow colour scale", unit: "cm/h" },
+    { name: /Clouds.*%/, label: "Clouds colour scale", unit: "%" },
+    { name: /Rain.*mm\\/h/, label: "Rain colour scale", unit: "mm/h" },
+  ];
+  const observedGradients = new Set([rainGradient]);
+  for (const layerCase of layerCases) {
+    await layerTrigger.click();
+    await page.getByRole("button", { name: layerCase.name }).click();
+    await legendPanel.getByText(layerCase.label, { exact: true }).waitFor({ timeout: 10000 });
+    await legendPanel.getByText(layerCase.unit, { exact: true }).waitFor({ timeout: 10000 });
+    const gradient = await legendPanel.locator(".gradient").evaluate(node => getComputedStyle(node).backgroundImage);
+    if (!gradient.startsWith("linear-gradient")) throw new Error(`Invalid colour gradient for ${layerCase.label}: ${gradient}`);
+    observedGradients.add(gradient);
+  }
+  if (observedGradients.size < 5) throw new Error("Weather layers do not have distinct colour gradients");
+  console.log("PASS temperature, rain, wind, snow and cloud legends show distinct colour scales and units");
   const mapBox = await page.locator(".maplibregl-canvas").boundingBox();
   const resultsBox = await page.locator("#weather-results").boundingBox();
   if (!mapBox || !resultsBox || resultsBox.y < mapBox.y + mapBox.height - 2) {
