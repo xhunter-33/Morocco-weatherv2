@@ -20,6 +20,8 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Request cancellation, timeouts, query caching and graceful error states.
 - WMO weather-code icons for current, hourly and daily forecasts.
 - Forecast date/time display preserves the selected location's local forecast clock independently of the device timezone.
+- Map timeline supports Play/Pause playback, advancing the selected model frame and point forecast together.
+- High-elevation locations (provider DEM elevation ≥700 m) receive a dedicated mountain-conditions panel with selected-hour snow, freezing-level and wind guidance plus ensemble snow-frequency spread.
 - Hourly precipitation chart for the first 24 visible forecast hours.
 - Ensemble guidance shows raw member-frequency probabilities for selected-hour precipitation/snow/freezing conditions, 24 h / 72 h rain and snow accumulation thresholds, and P10–P90 ranges. These are not locally calibrated probabilities.
 - Six-model deterministic comparison includes IFS HRES, AIFS, GFS, ICON, UKMO and CMA GRAPES, with selected-time model disagreement ranges. Disagreement is not a calibrated confidence score.
@@ -33,7 +35,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 
 ### Implemented in this update
 - All five map layer selections are wired to ECMWF IFS OM-file raster overlays. A variable is rendered only when the current metadata advertises it and a valid time matches the selected forecast hour; otherwise the layer is hidden and the UI reports why.
-- Added four-model deterministic comparison for ECMWF IFS HRES, NOAA GFS, DWD ICON and UKMO Global. Partial upstream failures remain visible as missing rows rather than being treated as zero.
+- Added six-model deterministic comparison for ECMWF IFS HRES, ECMWF AIFS, NOAA GFS, DWD ICON, UKMO Global and CMA GRAPES. Partial upstream failures remain visible as missing rows rather than being treated as zero.
 - Added CAMS Global current-condition guidance for US AQI, PM2.5, PM10 and Saharan dust, explicitly labelled as model estimates.
 - Added hourly UV index, daily maximum UV, sunrise and sunset to the selected model forecast.
 - Added Moroccan regional outline GeoJSON using HCP-coded administrative reference data with ODbL geometry attribution.
@@ -65,7 +67,7 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Validate city presets and map-tap coverage against that geometry.
 
 ### 4. Forecast provenance
-- A four-model comparison, UV index and daylight times are now included. Add model initialization/run timestamps only when the provider exposes them reliably; current responses expose forecast-valid times but not a dependable initialization timestamp.
+- A six-model comparison, UV index and daylight times are now included. Add model initialization/run timestamps only when the provider exposes them reliably; current responses expose forecast-valid times but not a dependable initialization timestamp.
 - Keep forecast values separate from observations, radar and official warnings.
 
 ### 5. Engineering verification
@@ -84,4 +86,5 @@ This repository is the independent React, TypeScript and Vite application. GitHu
 - Geographic containment is approximate until a vetted boundary dataset is integrated.
 - Accuracy scores are based on ERA5 reanalysis grid comparisons, not independent Moroccan station observations.
 - Ensemble frequencies and spread are not locally calibrated probabilities.
-- The timeline is a forecast, not live radar.
+- The timeline is a forecast, not live radar. Playback animates model forecast frames; it does not create or imply observed radar imagery.
+- Mountain conditions are point guidance at the selected coordinate, not a route/trail forecast or avalanche assessment.
