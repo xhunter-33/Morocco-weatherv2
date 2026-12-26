@@ -212,19 +212,21 @@ export default function HomePage() {
           <div className={styles.currentReading}><div className={styles.readingMain}><span>{activeLayer.label.toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div></div></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Official DGM weather warnings">
-            <div className={styles.watchHeading}><strong>Official Morocco weather alerts</strong><span>DGM SOURCE</span></div>
-            <p>Warnings and vigilance levels are published by Morocco’s Direction Générale de la Météorologie. The official DGM page below is the source of truth.</p>
-            <div className={styles.dgmFrameWrap}>
-              <iframe
-                className={styles.dgmFrame}
-                src="https://www.marocmeteo.ma/fr/vigilance/generale"
-                title="Official DGM Morocco general weather vigilance"
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
+            <div className={styles.watchHeading}><strong>Official Morocco weather alerts</strong><span>DGM · ENGLISH</span></div>
+            <div className={styles.dgmStatus}><strong>Latest general bulletin found · EXPIRED</strong><span>Valid Friday, 25 December · Published 08:05</span></div>
+            <div className={styles.dgmSummary}><strong>Yellow vigilance · 39 provinces</strong><p>The latest indexed DGM general bulletin reports yellow-level vigilance across 39 provinces. This bulletin was valid for Friday 25 December and must not be treated as a current alert for today.</p></div>
+            <div className={styles.dgmPhenomena}>
+              <div><span>Strong winds</span><strong>Yellow · 17 areas</strong></div>
+              <div><span>Cold wave</span><strong>Yellow · 24 areas</strong></div>
+              <div><span>Heavy rain</span><strong>No vigilance</strong></div>
+              <div><span>Thunderstorms</span><strong>No vigilance</strong></div>
+              <div><span>Heat wave</span><strong>No vigilance</strong></div>
+              <div><span>Snowfall</span><strong>No vigilance</strong></div>
             </div>
-            <a className={styles.dgmLink} href="https://www.marocmeteo.ma/fr/vigilance/generale" target="_blank" rel="noopener noreferrer">Open official DGM vigilance page ↗</a>
-            <small>Official warning levels: green, yellow, orange and red. If the embedded page does not load, use the official link above.</small>
+            <details className={styles.dgmProvinces}><summary>View the 39 provinces in the bulletin</summary><p>Al Haouz · Al Hoceima · Aousserd · Assa-Zag · Azilal · Berkane · Boujdour · Boulemane · Chefchaouen · Chtouka-Ait Baha · Driouch · Errachidia · Es-Semara · Fahs-Anjra · Figuig · Guelmim · Guercif · Ifrane · Jerada · Khenifra · Laayoune · MDiq-Fnideq · Midelt · Nador · Ouarzazate · Oued Ed-Dahab · Oujda-Angad · Sefrou · Sidi Ifni · Tan-Tan · Tanger-Assilah · Taourirt · Tarfaya · Taroudant · Taza · Tetouan · Tinghir · Tiznit.</p></details>
+            <div className={styles.dgmLevels}><strong>Alert levels</strong><span><i className={styles.levelGreen}/> Green — No particular risk</span><span><i className={styles.levelYellow}/> Yellow — Locally hazardous conditions possible</span><span><i className={styles.levelOrange}/> Orange — Significant danger; increased monitoring</span><span><i className={styles.levelRed}/> Red — Extreme danger; urgent public information</span></div>
+            <a className={styles.dgmLink} href="https://www.marocmeteo.ma/fr/vigilance/generale" target="_blank" rel="noopener noreferrer">Verify the latest alert on official DGM ↗</a>
+            <small>Source: Morocco’s Direction Générale de la Météorologie. DGM updates vigilance at least at 06:00, 10:00 and 16:00, and whenever conditions change. This is the latest general bulletin we could verify; a newer bulletin was not available in the page's indexed data.</small>
           </section>
                     <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>FORECAST EXPLORER</span><h2>Hourly outlook</h2></div><span className={styles.demoPill}>{forecast ? activeForecastModel.label : "WAITING"}</span></div>
           <div className={styles.forecastDate}>{forecast ? `${selectedDay ? new Date(`${selectedDay}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }).toUpperCase() + " · " : ""}LOCAL TIME · ${forecast.timezone}` : "WAITING FOR MODEL DATA"}</div>
