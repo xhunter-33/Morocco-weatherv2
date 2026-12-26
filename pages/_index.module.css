@@ -359,3 +359,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   .appShell[dir="rtl"] .baseMapSwitcher { right: 10px; left: auto; }
   .appShell[dir="rtl"] .weatherMapStamp { left: 10px; right: auto; }
 }
+
+.atmosphereGrid small{font:8px var(--font-family-monospace);color:#8299a5;line-height:1.3;overflow-wrap:anywhere}
+.lightTheme .atmosphereGrid small{color:#71858e}

@@ -98,3 +98,60 @@ export function useEnsembleForecast(latitude: number, longitude: number, enabled
     refetchOnWindowFocus: false,
   });
 }
+
+
+export type SupplementalDiagnostics = {
+  time: string[];
+  cape: (number | null)[];
+  convective_inhibition: (number | null)[];
+  lifted_index: (number | null)[];
+  freezing_level_height: (number | null)[];
+  visibility: (number | null)[];
+};
+
+export function useSupplementalDiagnostics(latitude: number, longitude: number, enabled = true) {
+  return useQuery({
+    queryKey: ["gfs-supplemental-diagnostics", latitude, longitude],
+    enabled,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+    retry: 1,
+    queryFn: async ({ signal }): Promise<SupplementalDiagnostics> => {
+      const params = new URLSearchParams({
+        latitude: String(latitude),
+        longitude: String(longitude),
+        models: "ncep_gfs_global",
+        hourly: "cape,convective_inhibition,lifted_index,freezing_level_height,visibility",
+        forecast_days: "7",
+        timezone: "auto",
+        cell_selection: "land",
+      });
+      const timeoutSignal = AbortSignal.timeout(15_000);
+      const requestSignal = AbortSignal.any([signal, timeoutSignal]);
+      const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
+        headers: { Accept: "application/json" },
+        signal: requestSignal,
+      });
+      if (!response.ok) throw new Error(`GFS diagnostic fallback returned HTTP ${response.status}`);
+      const raw = await response.json() as { hourly?: Record<string, unknown> };
+      const hourly = raw.hourly;
+      if (!hourly || !Array.isArray(hourly.time) || hourly.time.length === 0) {
+        throw new Error("GFS diagnostic fallback returned no hourly timeline");
+      }
+      const time = hourly.time as string[];
+      const readSeries = (key: keyof Omit<SupplementalDiagnostics, "time">) => {
+        const values = hourly[key];
+        if (!Array.isArray(values) || values.length !== time.length) return time.map(() => null);
+        return values.map(value => typeof value === "number" && Number.isFinite(value) ? value : null);
+      };
+      return {
+        time,
+        cape: readSeries("cape"),
+        convective_inhibition: readSeries("convective_inhibition"),
+        lifted_index: readSeries("lifted_index"),
+        freezing_level_height: readSeries("freezing_level_height"),
+        visibility: readSeries("visibility"),
+      };
+    },
+  });
+}
