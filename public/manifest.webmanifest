@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Morocco Weather",
-  "short_name": "Morocco WX",
-  "description": "Weather forecasts focused on cities and regions across Morocco.",
+  "name": "North Africa Weather",
+  "short_name": "North Africa WX",
+  "description": "Weather forecasts for 120 cities across Morocco, Algeria, Tunisia, Libya, Egypt and Mauritania.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
