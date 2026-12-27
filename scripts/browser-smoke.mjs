@@ -70,13 +70,13 @@ try {
 
   await page.getByRole("button", { name: "Choose forecast city" }).click();
   await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Imlil");
-  await page.getByRole("button", { name: /Imlil Marrakech-Safi/ }).click();
+  await page.getByRole("button", { name: /Imlil.*Marrakech-Safi/ }).click();
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
   await captureRuntime("city picker");
 
   await page.getByRole("button", { name: "Toggle menu" }).click();
-  await page.getByRole("button", { name: "Show all Morocco" }).click();
+  await page.getByRole("button", { name: "Show all North Africa" }).click();
   await page.getByRole("button", { name: "Toggle menu" }).click();
   const mapCanvas = page.locator(".maplibregl-canvas").first();
   const mapBounds = await mapCanvas.boundingBox();
