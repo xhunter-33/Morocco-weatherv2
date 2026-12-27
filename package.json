@@ -9,7 +9,8 @@
     "test:geo": "node --experimental-strip-types --test scripts/moroccoCoverage.test.mjs",
     "test:specialist-api": "node scripts/specialist-api-smoke.mjs",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test:cities": "node --experimental-strip-types --test scripts/northAfricaCities.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-select": "^2.1.6",
