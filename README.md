@@ -1,6 +1,6 @@
-# Morocco Weather
+# North Africa Weather
 
-A mobile-first weather website focused on Moroccan locations. Point forecasts can use six global deterministic models through the Open-Meteo API, with separate multi-model ensemble guidance.
+A mobile-first weather workstation covering 120 curated city-centre forecast points across Morocco, Algeria, Tunisia, Libya, Egypt and Mauritania. Point forecasts can use six global deterministic models through the Open-Meteo API, with separate multi-model ensemble guidance. Morocco remains the default landing area.
 
 ## Live website
 
