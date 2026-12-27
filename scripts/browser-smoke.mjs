@@ -57,7 +57,7 @@ try {
   const response = await page.goto(liveUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
   if (!response?.ok()) throw new Error(`Live website returned HTTP ${response?.status() ?? "no response"}`);
 
-  await page.getByText("MOROCCO", { exact: false }).first().waitFor({ timeout: 20000 });
+  await page.getByText("NORTH AFRICA", { exact: false }).first().waitFor({ timeout: 20000 });
   await page.locator(".maplibregl-canvas").waitFor({ timeout: 20000 });
   console.log("PASS live site loads and MapLibre canvas initializes");
   await captureRuntime("map initialization");
@@ -69,7 +69,7 @@ try {
   await captureRuntime("geolocation");
 
   await page.getByRole("button", { name: "Choose forecast city" }).click();
-  await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Imlil");
+  await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Cairo");
   await page.getByRole("button", { name: /Imlil.*Marrakech-Safi/ }).click();
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
@@ -309,20 +309,20 @@ try {
     console.log("PASS historical archive displays a graceful upstream error state");
   }
 
-  const nationalPanel = page.locator('[aria-label="National Moroccan weather monitor"]');
+  const nationalPanel = page.locator('[aria-label="North Africa regional weather monitor"]');
   await nationalPanel.scrollIntoViewIfNeeded();
-  await nationalPanel.getByRole("heading", { name: "Morocco-wide city conditions" }).waitFor({ timeout: 15000 });
+  await nationalPanel.getByRole("heading", { name: "North Africa city conditions" }).waitFor({ timeout: 15000 });
   await page.waitForFunction(() => {
     const panel = document.querySelector('[aria-label="National Moroccan weather monitor"]');
     return !!panel && (panel.querySelectorAll("tbody tr").length > 0 || panel.querySelector('[role="alert"]'));
   }, null, { timeout: 45000 });
   const nationalRows = nationalPanel.locator("tbody tr");
   if (await nationalRows.count() > 0) {
-    if (await nationalRows.count() !== 40) throw new Error("National monitor did not render all 40 preset locations: " + await nationalRows.count());
+    if (await nationalRows.count() !== 120) throw new Error("North Africa monitor did not render all 120 city points: " + await nationalRows.count());
     await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("Imlil");
-    if (await nationalRows.count() !== 1) throw new Error("National city search did not isolate Imlil");
+    if (await nationalRows.count() !== 1) throw new Error("National city search did not isolate Cairo");
     await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("");
-    console.log("PASS national monitor loads 40 locations and filters city search");
+    console.log("PASS North Africa monitor loads 120 city points and filters city search");
   } else {
     const nationalError = (await nationalPanel.locator('[role="alert"]').first().textContent()) ?? "";
     if (!nationalError || /400|Bad Request/i.test(nationalError)) throw new Error("National monitor returned an invalid upstream request instead of usable data: " + nationalError);
