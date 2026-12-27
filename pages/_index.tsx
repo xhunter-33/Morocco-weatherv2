@@ -15,7 +15,7 @@ import type { ForecastModel } from "../endpoints/ecmwf_GET.schema";
 import { Slider } from "../components/Slider";
 import MapLegendTimeline from "../components/MapLegendTimeline";
 import { languageOptions, translate, type AppLanguage } from "../helpers/i18n";
-import { isPointInGeoJsonBoundary, isWithinApproximateMoroccoCoverage } from "../helpers/moroccoCoverage";
+import { northAfricaCities } from "../data/northAfricaCities";
 
 // Keep specialist intelligence panels out of the initial map bundle. Each panel
 // loads on demand when React reaches its section, reducing first-render JS work.
@@ -28,50 +28,16 @@ const HistoricalClimatePanel = React.lazy(() => import("../components/Historical
 const NationalWeatherPanel = React.lazy(() => import("../components/NationalWeatherPanel"));
 
 type Layer = "temperature" | "precipitation" | "wind" | "snow" | "clouds";
-type Place = { name: string; region: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
+type Place = { name: string; region: string; country?: string; timezone?: string; coords: [number, number]; temp: number; rain: number; wind: number; snow: number; condition: string };
 
-const moroccoLocations: Place[] = [
-  { name: "Marrakech", region: "Marrakech-Safi", coords: [-7.99, 31.63], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Agadir", region: "Souss-Massa", coords: [-9.60, 30.43], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Casablanca", region: "Casablanca-Settat", coords: [-7.59, 33.57], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tangier", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.81, 35.76], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Fes", region: "Fès-Meknès", coords: [-5.00, 34.03], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Rabat", region: "Rabat-Salé-Kénitra", coords: [-6.84, 34.02], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Essaouira", region: "Marrakech-Safi", coords: [-9.77, 31.51], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Ouarzazate", region: "Drâa-Tafilalet", coords: [-6.91, 30.92], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Chefchaouen", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.27, 35.17], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Meknes", region: "Fès-Meknès", coords: [-5.55, 33.89], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tetouan", region: "Tanger-Tétouan-Al Hoceïma", coords: [-5.37, 35.57], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "El Jadida", region: "Casablanca-Settat", coords: [-8.50, 33.25], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Safi", region: "Marrakech-Safi", coords: [-9.24, 32.30], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Oujda", region: "Oriental", coords: [-1.91, 34.68], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Nador", region: "Oriental", coords: [-2.93, 35.17], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Al Hoceima", region: "Tanger-Tétouan-Al Hoceïma", coords: [-3.93, 35.25], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Kenitra", region: "Rabat-Salé-Kénitra", coords: [-6.58, 34.26], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Settat", region: "Casablanca-Settat", coords: [-7.62, 33.00], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Beni Mellal", region: "Béni Mellal-Khénifra", coords: [-6.35, 32.34], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Ifrane", region: "Fès-Meknès · Middle Atlas", coords: [-5.11, 33.53], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Midelt", region: "Drâa-Tafilalet", coords: [-4.74, 32.68], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Errachidia", region: "Drâa-Tafilalet", coords: [-4.43, 31.93], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Merzouga", region: "Drâa-Tafilalet · Sahara", coords: [-4.01, 31.10], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Zagora", region: "Drâa-Tafilalet", coords: [-5.84, 30.33], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tinghir", region: "Drâa-Tafilalet", coords: [-5.53, 31.51], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Taroudant", region: "Souss-Massa", coords: [-8.88, 30.47], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Tiznit", region: "Souss-Massa", coords: [-9.73, 29.70], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Sidi Ifni", region: "Guelmim-Oued Noun", coords: [-10.17, 29.38], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Dakhla", region: "Dakhla-Oued Ed-Dahab", coords: [-15.96, 23.71], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Laayoune", region: "Laâyoune-Sakia El Hamra", coords: [-13.20, 27.15], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Guelmim", region: "Guelmim-Oued Noun", coords: [-10.06, 28.99], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Asilah", region: "Tanger-Tétouan-Al Hoceïma", coords: [-6.03, 35.47], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Larache", region: "Tanger-Tétouan-Al Hoceïma", coords: [-6.16, 35.19], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Taza", region: "Fès-Meknès", coords: [-4.01, 34.21], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Khouribga", region: "Béni Mellal-Khénifra", coords: [-6.91, 32.88], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Mohammedia", region: "Casablanca-Settat", coords: [-7.39, 33.69], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Azrou", region: "Fès-Meknès · Middle Atlas", coords: [-5.22, 33.43], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Imlil", region: "Marrakech-Safi · High Atlas", coords: [-7.92, 31.14], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-  { name: "Azemmour", region: "Casablanca-Settat", coords: [-8.34, 33.29], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
-];
+const northAfricaLocations: Place[] = northAfricaCities.map(city => ({
+  name: city.name,
+  region: city.region,
+  country: city.country,
+  timezone: city.timezone,
+  coords: [city.longitude, city.latitude],
+  temp: 0, rain: 0, wind: 0, snow: 0, condition: "",
+}));
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: { value: number; label: string }[]; scaleMin: number; scaleMax: number; mapVariable: string }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: [{ value: -80, label: "-80" }, { value: -40, label: "-40" }, { value: -20, label: "-20" }, { value: 0, label: "0" }, { value: 20, label: "20" }, { value: 40, label: "40" }, { value: 50, label: "50+" }], scaleMin: -80, scaleMax: 50, mapVariable: "temperature_2m" },
   { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [{ value: 0.01, label: "0" }, { value: 3, label: "3" }, { value: 6, label: "6" }, { value: 12, label: "12" }, { value: 20, label: "20" }, { value: 30, label: "30+" }], scaleMin: 0.01, scaleMax: 30, mapVariable: "rain" },
@@ -106,13 +72,9 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~28 km", description: "Global · AI forecast" },
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
-const MOROCCO_BOUNDS: [[number, number], [number, number]] = [[-17.2, 21.0], [-1.0, 36.0]];
-// Coarse supported-area outline, used as a geographic guard rather than a cadastral border.
-function isWithinMoroccoCoverage(longitude: number, latitude: number, boundaryData?: unknown): boolean {
-  const authoritativeGeometryResult = isPointInGeoJsonBoundary(boundaryData, longitude, latitude);
-  // Prefer the loaded administrative polygons. Use the coarse coverage outline
-  // only while the external boundary source is unavailable or malformed.
-  return authoritativeGeometryResult ?? isWithinApproximateMoroccoCoverage(longitude, latitude);
+const NORTH_AFRICA_BOUNDS: [[number, number], [number, number]] = [[-18.5, 14.0], [37.5, 38.5]];
+function isWithinNorthAfricaCoverage(longitude: number, latitude: number): boolean {
+  return longitude >= -18.5 && longitude <= 37.5 && latitude >= 14.0 && latitude <= 38.5;
 }
 function readPreference(key: string): string | null {
   try {
@@ -173,7 +135,7 @@ export default function HomePage() {
   const [weatherMapStatus, setWeatherMapStatus] = useState("Loading ECMWF weather grid…");
   const [regionBoundaryData, setRegionBoundaryData] = useState<unknown>(null);
   const regionBoundaryDataRef = useRef<unknown>(null);
-  const [place, setPlace] = useState<Place>(moroccoLocations.find(p => p.name === "Casablanca") ?? moroccoLocations[0]);
+  const [place, setPlace] = useState<Place>(northAfricaLocations.find(p => p.name === "Casablanca") ?? northAfricaLocations[0]);
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [locationStatus, setLocationStatus] = useState("Choose a city or use your location");
   const [locationError, setLocationError] = useState("");
@@ -416,9 +378,9 @@ export default function HomePage() {
       position => {
         const latitude = position.coords.latitude;
         const longitude = position.coords.longitude;
-        if (!isWithinMoroccoCoverage(longitude, latitude, regionBoundaryData)) {
-          setLocationStatus("Outside supported Morocco coverage");
-          setLocationError("Your device location is outside this app's approximate Morocco coverage area. Choose a supported Moroccan city instead.");
+        if (!isWithinNorthAfricaCoverage(longitude, latitude)) {
+          setLocationStatus("Outside supported North Africa coverage");
+          setLocationError("Your device location is outside this app's North Africa coverage area. Choose a supported city instead.");
           return;
         }
         setPlace({ name: "Your location", region: "GPS-based local forecast", coords: [longitude, latitude], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" });
@@ -512,11 +474,11 @@ export default function HomePage() {
     const map = new maplibregl.Map({
       container: mapNode.current,
       style: mapStyles.topographic,
-      center: [-6.7, 31.7],
-      zoom: 4.5,
+      center: [8.0, 28.0],
+      zoom: 3.4,
       minZoom: 3,
       maxZoom: 13,
-      maxBounds: [[-17.5, 20.5], [1.5, 37.8]],
+      maxBounds: [[-20.0, 12.0], [40.0, 40.0]],
       renderWorldCopies: false,
       attributionControl: false,
       fadeDuration: 0,
@@ -531,14 +493,14 @@ export default function HomePage() {
       console.warn("Morocco WX map resource error:", event.error || event);
     });
     map.on("load", () => {
-      map.fitBounds(MOROCCO_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
+      map.fitBounds(NORTH_AFRICA_BOUNDS, { padding: { top: 72, right: 48, bottom: 72, left: 48 }, duration: 0 });
       setMapStyleLoaded(true);
     });
     map.on("click", event => {
       const { lng, lat } = event.lngLat;
-      if (!isWithinMoroccoCoverage(lng, lat, regionBoundaryDataRef.current)) {
-        setLocationError("That point is outside the approximate Morocco coverage area. Tap on land within the supported region.");
-        setLocationStatus("Choose a point inside Morocco");
+      if (!isWithinNorthAfricaCoverage(lng, lat)) {
+        setLocationError("That point is outside the North Africa coverage area. Choose a point within the supported region.");
+        setLocationStatus("Choose a point inside North Africa");
         return;
       }
       setLocationError("");
@@ -650,10 +612,10 @@ export default function HomePage() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map && place.coords[0] >= -17.5 && place.coords[0] <= 1.5 && place.coords[1] >= 20.5 && place.coords[1] <= 37.8) map.easeTo({ center: place.coords, zoom: Math.max(map.getZoom(), 7.2), duration: 650 });
+    if (map && isWithinNorthAfricaCoverage(place.coords[0], place.coords[1])) map.easeTo({ center: place.coords, zoom: Math.max(map.getZoom(), 7.2), duration: 650 });
   }, [place]);
 
-  const filteredPlaces = useMemo(() => moroccoLocations.filter(p => `${p.name} ${p.region}`.toLowerCase().includes(query.toLowerCase())), [query]);
+  const filteredPlaces = useMemo(() => northAfricaLocations.filter(p => `${p.name} ${p.region} ${p.country ?? ""}`.toLowerCase().includes(query.toLowerCase())), [query]);
   const activeLayer = layers.find(l => l.id === layer)!;
   const mapTimelineHours = useMemo(() => forecast?.hourly.time.map((time, index) => ({ index, time })) ?? [], [forecast?.hourly.time]);
   const choosePlace = (p: Place) => { setPlace(p); setQuery(""); setSearchOpen(false); setCityPickerOpen(false); setMenuOpen(false); setHour(0); setSelectedDay(null); setLocationStatus("Manual city selected"); setLocationError(""); };
@@ -670,13 +632,13 @@ export default function HomePage() {
       <section className={styles.workspace}>
         <aside className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}>
           <div className={styles.sideHeading}><span>{t("LOCATION")}</span><span className={styles.countryTag}>MA / MOROCCO</span></div>
-          <div className={styles.searchWrap}><Search size={16}/><Input value={query} onChange={e => { setQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} placeholder={t("Search Moroccan towns…")} aria-label={t("Search Moroccan towns…")}/><kbd>⌕</kbd></div>
-          {searchOpen && query && <div className={styles.searchResults}>{filteredPlaces.length ? filteredPlaces.map(p => <button key={p.name} onClick={() => choosePlace(p)} className={styles.searchResult}><span>{p.name}</span><small>{p.region}</small></button>) : <div className={styles.noResults}>{t("No Moroccan location found")}</div>}</div>}
-          <div className={styles.selectedPlace}><div className={styles.placePin}><MapIcon size={17}/></div><div className={styles.placeInfo}><strong>{place.name}</strong><span>{place.region}</span></div><Button variant="ghost" size="icon-sm" onClick={() => mapRef.current?.fitBounds(MOROCCO_BOUNDS, { padding: 48, duration: 650 })} aria-label="Show all Morocco"><LocateFixed size={16}/></Button></div>
+          <div className={styles.searchWrap}><Search size={16}/><Input value={query} onChange={e => { setQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} placeholder={t("Search North African cities…")} aria-label={t("Search North African cities…")}/><kbd>⌕</kbd></div>
+          {searchOpen && query && <div className={styles.searchResults}>{filteredPlaces.length ? filteredPlaces.map(p => <button key={`${p.country}-${p.name}`} onClick={() => choosePlace(p)} className={styles.searchResult}><span>{p.name}</span><small>{p.country} · {p.region}</small></button>) : <div className={styles.noResults}>No North African city found</div>}</div>}
+          <div className={styles.selectedPlace}><div className={styles.placePin}><MapIcon size={17}/></div><div className={styles.placeInfo}><strong>{place.name}</strong><span>{place.region}</span></div><Button variant="ghost" size="icon-sm" onClick={() => mapRef.current?.fitBounds(MOROCCO_BOUNDS, { padding: 48, duration: 650 })} aria-label="Show all North Africa"><LocateFixed size={16}/></Button></div>
           <div className={styles.sideDivider}/>
           <div className={styles.sectionLabel}>MODEL DETAILS</div>
           <div className={styles.modelCard}><div className={styles.modelRow}><span>Forecast model</span><strong>{activeForecastModel.label}</strong></div><div className={styles.modelRow}><span>Grid spacing</span><strong>{activeForecastModel.resolution}</strong></div><div className={styles.modelRow}><span>Data status</span><strong className={styles.demoText}>{forecast ? "Live API data" : forecastQuery.isLoading ? "Loading…" : "Unavailable"}</strong></div><div className={styles.modelNote}>Point forecasts come from the selected global model via Open-Meteo. Map overlays use the ECMWF IFS grid only when the current run metadata confirms that variable and a matching forecast time are available.</div></div>
-          <div className={styles.sidebarFooter}><span>BUILT FOR MOROCCO</span><span>v0.1 · PREVIEW</span></div>
+          <div className={styles.sidebarFooter}><span>NORTH AFRICA WX</span><span>v0.1 · PREVIEW</span></div>
         </aside>
 
         <div className={styles.mapArea}>
@@ -845,7 +807,7 @@ export default function HomePage() {
           </React.Suspense>
 
           <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading historical climate centre…</section>}><HistoricalClimatePanel latitude={place.coords[1]} longitude={place.coords[0]} locationName={place.name} /></React.Suspense>
-          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading national weather monitor…</section>}><NationalWeatherPanel locations={moroccoLocations.map(item => ({ name: item.name, region: item.region, latitude: item.coords[1], longitude: item.coords[0] }))} /></React.Suspense>
+          <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading national weather monitor…</section>}><NationalWeatherPanel locations={northAfricaLocations.map(item => ({ name: item.name, region: item.region, country: item.country ?? "Morocco", latitude: item.coords[1], longitude: item.coords[0] }))} /></React.Suspense>
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
           <section className={styles.weatherWatch} aria-label="Morocco official observation network">
@@ -866,7 +828,7 @@ export default function HomePage() {
         </aside>
       </section>
       {(settingsOpen || helpOpen) && <div className={styles.modalBackdrop} onMouseDown={e => { if (e.target === e.currentTarget) { setSettingsOpen(false); setHelpOpen(false); } }}><section className={styles.modalPanel} role="dialog" aria-modal="true" aria-label={settingsOpen ? "Weather settings" : "Help and guide"}><div className={styles.modalHeader}><div><span className={styles.panelEyebrow}>MOROCCO WX · {settingsOpen ? "PREFERENCES" : "QUICK GUIDE"}</span><h2>{settingsOpen ? t("Settings") : t("How it works")}</h2></div><Button variant="ghost" size="icon" onClick={() => { setSettingsOpen(false); setHelpOpen(false); }} aria-label="Close"><X size={18}/></Button></div>
-        {settingsOpen ? <div className={styles.settingsContent}><div className={styles.settingRow}><div><strong>{t("Language")}</strong><small>{t("Choose the interface language")}</small></div><Select value={language} onValueChange={v => setLanguage(v as AppLanguage)}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent>{languageOptions.map(option => <SelectItem key={option.value} value={option.value}>{option.nativeLabel}{option.beta ? " · Beta" : ""}</SelectItem>)}</SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Forecast model")}</strong><small>{t("All options below have global coverage including Morocco")}</small></div><Select value={forecastModel} onValueChange={v => { setForecastModel(v as ForecastModel); setHour(0); setSelectedDay(null); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent>{forecastModels.map(model => <SelectItem key={model.id} value={model.id}>{model.label} · {model.resolution}</SelectItem>)}</SelectContent></Select></div><div className={styles.settingNote}>{activeForecastModel.description}. Model outputs can differ; compare forecasts rather than assuming one is always best.</div><div className={styles.settingRow}><div><strong>{t("Appearance")}</strong><small>{t("Choose the most comfortable display")}</small></div><Select value={theme} onValueChange={v => setTheme(v as "dark" | "light")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="dark">{t("Dark · easy on the eyes")}</SelectItem><SelectItem value="light">{t("Light · daylight")}</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Temperature")}</strong><small>{t("Choose how temperatures are displayed")}</small></div><Select value={temperatureUnit} onValueChange={v => setTemperatureUnit(v as "C" | "F")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="C">Celsius °C</SelectItem><SelectItem value="F">Fahrenheit °F</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Wind speed")}</strong><small>{t("Measurement for wind readings")}</small></div><Select value={windUnit} onValueChange={v => setWindUnit(v as "kmh" | "mph" | "ms")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="kmh">km/h</SelectItem><SelectItem value="mph">mph</SelectItem><SelectItem value="ms">m/s</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Precipitation")}</strong><small>{t("Precipitation amount units")}</small></div><Select value={rainUnit} onValueChange={v => setRainUnit(v as "mm" | "in")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="mm">Millimetres (mm)</SelectItem><SelectItem value="in">Inches (in)</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Clock format")}</strong><small>{t("Local forecast time display")}</small></div><Select value={clockFormat} onValueChange={v => setClockFormat(v as "24" | "12")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24-hour</SelectItem><SelectItem value="12">12-hour</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Forecast timeline")}</strong><small>{t("How many upcoming hours to explore")}</small></div><Select value={String(forecastHours)} onValueChange={v => { setForecastHours(Number(v) as 24 | 48); setHour(0); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24 hours</SelectItem><SelectItem value="48">48 hours</SelectItem></SelectContent></Select></div><Button variant="outline" className={styles.resetSettings} onClick={() => { setLanguage("en"); setForecastModel("ecmwf_ifs_hres"); setTheme("dark"); setTemperatureUnit("C"); setWindUnit("kmh"); setRainUnit("mm"); setClockFormat("24"); setForecastHours(48); setHour(0); setSelectedDay(null); setLayer("temperature"); setBaseMapStyle("topographic"); }}>{t("Reset all preferences")}</Button><div className={styles.settingNote}>Location access is requested by your browser. Your coordinates are sent to Open-Meteo to fetch the forecast and are not saved by Morocco WX; choose a city manually any time.</div></div> : <div className={styles.helpContent}><article><span>01</span><div><strong>{t("Choose a Moroccan location")}</strong><p>{t("Choose a location below the map using the location selector or search for a Moroccan town. All results update to that exact point.")}</p></div></article><article><span>02</span><div><strong>{t("Explore the forecast timeline")}</strong><p>{t("Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.")}</p></div></article><article><span>03</span><div><strong>{t("Switch weather layers")}</strong><p>{t("Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.")}</p></div></article><article><span>04</span><div><strong>{t("Change the map")}</strong><p>{t("The geographic background can switch between topographic, satellite and street maps. Tap anywhere in Morocco to load a point forecast.")}</p></div></article><article><span>05</span><div><strong>{t("Understand the data")}</strong><p>Point forecasts are fetched from the selected global model through Open-Meteo. Forecasts are model estimates, not guarantees. The Temperature, Rain, Wind, Snowfall and Cloud layers use ECMWF IFS gridded overlays only when the current run metadata advertises the selected variable and a matching valid time. If a grid is unavailable, the map reports that clearly rather than substituting point data. The timeline is a forecast, not live radar. Timestamps show forecast valid times; the current provider response does not expose a reliable model initialization time.</p></div></article><div className={styles.helpSource}>MODEL: {activeForecastModel.label} · POINT FORECAST DATA · MOROCCO FOCUS</div></div>}
+        {settingsOpen ? <div className={styles.settingsContent}><div className={styles.settingRow}><div><strong>{t("Language")}</strong><small>{t("Choose the interface language")}</small></div><Select value={language} onValueChange={v => setLanguage(v as AppLanguage)}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent>{languageOptions.map(option => <SelectItem key={option.value} value={option.value}>{option.nativeLabel}{option.beta ? " · Beta" : ""}</SelectItem>)}</SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Forecast model")}</strong><small>{t("All options below have global coverage including Morocco")}</small></div><Select value={forecastModel} onValueChange={v => { setForecastModel(v as ForecastModel); setHour(0); setSelectedDay(null); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent>{forecastModels.map(model => <SelectItem key={model.id} value={model.id}>{model.label} · {model.resolution}</SelectItem>)}</SelectContent></Select></div><div className={styles.settingNote}>{activeForecastModel.description}. Model outputs can differ; compare forecasts rather than assuming one is always best.</div><div className={styles.settingRow}><div><strong>{t("Appearance")}</strong><small>{t("Choose the most comfortable display")}</small></div><Select value={theme} onValueChange={v => setTheme(v as "dark" | "light")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="dark">{t("Dark · easy on the eyes")}</SelectItem><SelectItem value="light">{t("Light · daylight")}</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Temperature")}</strong><small>{t("Choose how temperatures are displayed")}</small></div><Select value={temperatureUnit} onValueChange={v => setTemperatureUnit(v as "C" | "F")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="C">Celsius °C</SelectItem><SelectItem value="F">Fahrenheit °F</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Wind speed")}</strong><small>{t("Measurement for wind readings")}</small></div><Select value={windUnit} onValueChange={v => setWindUnit(v as "kmh" | "mph" | "ms")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="kmh">km/h</SelectItem><SelectItem value="mph">mph</SelectItem><SelectItem value="ms">m/s</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Precipitation")}</strong><small>{t("Precipitation amount units")}</small></div><Select value={rainUnit} onValueChange={v => setRainUnit(v as "mm" | "in")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="mm">Millimetres (mm)</SelectItem><SelectItem value="in">Inches (in)</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Clock format")}</strong><small>{t("Local forecast time display")}</small></div><Select value={clockFormat} onValueChange={v => setClockFormat(v as "24" | "12")}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24-hour</SelectItem><SelectItem value="12">12-hour</SelectItem></SelectContent></Select></div><div className={styles.settingRow}><div><strong>{t("Forecast timeline")}</strong><small>{t("How many upcoming hours to explore")}</small></div><Select value={String(forecastHours)} onValueChange={v => { setForecastHours(Number(v) as 24 | 48); setHour(0); }}><SelectTrigger className={styles.settingSelect}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="24">24 hours</SelectItem><SelectItem value="48">48 hours</SelectItem></SelectContent></Select></div><Button variant="outline" className={styles.resetSettings} onClick={() => { setLanguage("en"); setForecastModel("ecmwf_ifs_hres"); setTheme("dark"); setTemperatureUnit("C"); setWindUnit("kmh"); setRainUnit("mm"); setClockFormat("24"); setForecastHours(48); setHour(0); setSelectedDay(null); setLayer("temperature"); setBaseMapStyle("topographic"); }}>{t("Reset all preferences")}</Button><div className={styles.settingNote}>Location access is requested by your browser. Your coordinates are sent to Open-Meteo to fetch the forecast and are not saved by Morocco WX; choose a city manually any time.</div></div> : <div className={styles.helpContent}><article><span>01</span><div><strong>{t("Choose a North African city")}</strong><p>{t("Choose a location below the map using the location selector or search for a city in any of the six supported countries. All results update to that exact point.")}</p></div></article><article><span>02</span><div><strong>{t("Explore the forecast timeline")}</strong><p>{t("Drag the hourly slider or tap one of the hour shortcuts. Rain, snow, wind and the selected weather value update for that forecast time.")}</p></div></article><article><span>03</span><div><strong>{t("Switch weather layers")}</strong><p>{t("Choose a weather layer from the button above the map. The detailed point forecast below updates to the selected variable. Only layers with a verified gridded feed are drawn over the map.")}</p></div></article><article><span>04</span><div><strong>{t("Change the map")}</strong><p>{t("The geographic background can switch between topographic, satellite and street maps. Tap anywhere in the North Africa coverage area to load a point forecast.")}</p></div></article><article><span>05</span><div><strong>{t("Understand the data")}</strong><p>Point forecasts are fetched from the selected global model through Open-Meteo. Forecasts are model estimates, not guarantees. The Temperature, Rain, Wind, Snowfall and Cloud layers use ECMWF IFS gridded overlays only when the current run metadata advertises the selected variable and a matching valid time. If a grid is unavailable, the map reports that clearly rather than substituting point data. The timeline is a forecast, not live radar. Timestamps show forecast valid times; the current provider response does not expose a reliable model initialization time.</p></div></article><div className={styles.helpSource}>MODEL: {activeForecastModel.label} · POINT FORECAST DATA · NORTH AFRICA COVERAGE</div></div>}
       </section></div>}
       <footer className={styles.footer}><span>© MOROCCO WX</span><span>MAP TILES © ESRI · MAP DATA ATTRIBUTION IN MAP</span><span>REGION BOUNDARIES © OPENSTREETMAP CONTRIBUTORS · ODbL</span><span>{activeForecastModel.label} · LIVE POINT FORECASTS · OPEN-METEO</span></footer>
     </main>
