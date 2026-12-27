@@ -119,7 +119,7 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
   const bottom = rows.filter(r => r[metric] != null).sort((a,b) => (a[metric] ?? Infinity) - (b[metric] ?? Infinity))[0] ?? null;
   const unit = metric === "temperature" ? " °C" : metric === "wind" ? " km/h" : metric === "snowfall" ? " cm" : " mm";
 
-  return <section ref={sectionRef} style={panel} aria-label="National Moroccan weather monitor">
+  return <section ref={sectionRef} style={panel} aria-label="North Africa regional weather monitor">
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
       <div><span style={{ color: "#65d2dd", fontSize: 9, letterSpacing: ".08em", fontWeight: 700 }}>NORTH AFRICA WX · REGIONAL MONITOR</span><h2 style={{ margin: "4px 0", fontSize: 16 }}>North Africa city conditions</h2></div>
       <span style={{ color: "#65d2dd", fontSize: 9 }}>ECMWF IFS HRES</span>
