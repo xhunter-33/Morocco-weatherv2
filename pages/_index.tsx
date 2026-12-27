@@ -638,7 +638,7 @@ export default function HomePage() {
 
       <section className={styles.workspace}>
         <aside className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}>
-          <div className={styles.sideHeading}><span>{t("LOCATION")}</span><span className={styles.countryTag}>MA / MOROCCO</span></div>
+          <div className={styles.sideHeading}><span>{t("LOCATION")}</span><span className={styles.countryTag}>{place.country === "Morocco" ? "MA / MOROCCO" : place.country ?? "NORTH AFRICA"}</span></div>
           <div className={styles.searchWrap}><Search size={16}/><Input value={query} onChange={e => { setQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} placeholder={t("Search North African cities…")} aria-label={t("Search North African cities…")}/><kbd>⌕</kbd></div>
           {searchOpen && query && <div className={styles.searchResults}>{filteredPlaces.length ? filteredPlaces.map(p => <button key={`${p.country}-${p.name}`} onClick={() => choosePlace(p)} className={styles.searchResult}><span>{p.name}</span><small>{p.country} · {p.region}</small></button>) : <div className={styles.noResults}>No North African city found</div>}</div>}
           <div className={styles.selectedPlace}><div className={styles.placePin}><MapIcon size={17}/></div><div className={styles.placeInfo}><strong>{place.name}</strong><span>{place.country ? place.country + " · " : ""}{place.region}</span></div><Button variant="ghost" size="icon-sm" onClick={() => mapRef.current?.fitBounds(NORTH_AFRICA_BOUNDS, { padding: 48, duration: 650 })} aria-label="Show all North Africa"><LocateFixed size={16}/></Button></div>
@@ -817,6 +817,7 @@ export default function HomePage() {
           <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading national weather monitor…</section>}><NationalWeatherPanel locations={northAfricaLocations.map(item => ({ name: item.name, region: item.region, country: item.country ?? "Morocco", latitude: item.coords[1], longitude: item.coords[0] }))} /></React.Suspense>
           <div className={styles.locationStatusLine}><Crosshair size={13}/><span>{place.name === "Your location" ? t("Forecast for your device location") : locationStatus}</span><button type="button" onClick={requestLocation}>{t("Locate me")}</button></div>
           <div className={styles.panelDivider}/>
+          {place.country === "Morocco" && <>
           <section className={styles.weatherWatch} aria-label="Morocco official observation network">
             <div className={styles.watchHeading}><strong>Morocco observation network</strong><span>DGM · PUBLISHED NETWORK OVERVIEW</span></div>
             <div className={styles.dgmSummary}><strong>National observation infrastructure</strong><p>The DGM describes 48 staffed synoptic stations, 156 automatic stations, 7 weather radars and 8 lightning-detection sensors. These are network totals, not live readings in this app.</p></div>
@@ -831,6 +832,7 @@ export default function HomePage() {
             <a className={styles.dgmLink} href="https://www.marocmeteo.ma/fr/vigilance/generale" target="_blank" rel="noopener noreferrer">{t("Open live DGM general vigilance ↗")}</a>
             <small>Official source: Direction Générale de la Météorologie. Its guidance says vigilance covers the next 24–48 hours and is prepared at least three times daily (06:00, 10:00 and 16:00), with updates when conditions change.</small>
           </section>
+          </>}
           
         </aside>
       </section>
