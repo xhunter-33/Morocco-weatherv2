@@ -38,6 +38,13 @@ const northAfricaLocations: Place[] = northAfricaCities.map(city => ({
   coords: [city.longitude, city.latitude] as [number, number],
   temp: 0, rain: 0, wind: 0, snow: 0, condition: "",
 }));
+// Preserve key High Atlas forecast points as specialist mountain presets.
+// They are separate from the 120-city national comparison catalogue.
+const mountainLocations: Place[] = [
+  { name: "Imlil", region: "Marrakech-Safi · High Atlas", country: "Morocco", coords: [-7.92, 31.14], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+  { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", country: "Morocco", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
+];
+const selectableLocations = [...northAfricaLocations, ...mountainLocations];
 const layers: { id: Layer; label: string; icon: React.ReactNode; unit: string; legend: { value: number; label: string }[]; scaleMin: number; scaleMax: number; mapVariable: string }[] = [
   { id: "temperature", label: "Temperature", icon: <Sun size={16}/>, unit: "°C", legend: [{ value: -80, label: "-80" }, { value: -40, label: "-40" }, { value: -20, label: "-20" }, { value: 0, label: "0" }, { value: 20, label: "20" }, { value: 40, label: "40" }, { value: 50, label: "50+" }], scaleMin: -80, scaleMax: 50, mapVariable: "temperature_2m" },
   { id: "precipitation", label: "Rain", icon: <CloudRain size={16}/>, unit: "mm/h", legend: [{ value: 0.01, label: "0" }, { value: 3, label: "3" }, { value: 6, label: "6" }, { value: 12, label: "12" }, { value: 20, label: "20" }, { value: 30, label: "30+" }], scaleMin: 0.01, scaleMax: 30, mapVariable: "rain" },
@@ -615,7 +622,7 @@ export default function HomePage() {
     if (map && isWithinNorthAfricaCoverage(place.coords[0], place.coords[1])) map.easeTo({ center: place.coords, zoom: Math.max(map.getZoom(), 7.2), duration: 650 });
   }, [place]);
 
-  const filteredPlaces = useMemo(() => northAfricaLocations.filter(p => `${p.name} ${p.region} ${p.country ?? ""}`.toLowerCase().includes(query.toLowerCase())), [query]);
+  const filteredPlaces = useMemo(() => selectableLocations.filter(p => `${p.name} ${p.region} ${p.country ?? ""}`.toLowerCase().includes(query.toLowerCase())), [query]);
   const activeLayer = layers.find(l => l.id === layer)!;
   const mapTimelineHours = useMemo(() => forecast?.hourly.time.map((time, index) => ({ index, time })) ?? [], [forecast?.hourly.time]);
   const choosePlace = (p: Place) => { setPlace(p); setQuery(""); setSearchOpen(false); setCityPickerOpen(false); setMenuOpen(false); setHour(0); setSelectedDay(null); setLocationStatus("Manual city selected"); setLocationError(""); };
@@ -688,7 +695,7 @@ export default function HomePage() {
                 <div className={styles.cityPickerTop}><strong>Choose a place</strong><span>Morocco</span></div>
                 <button type="button" className={styles.useLocationButton} onClick={requestLocation}><Crosshair size={15}/><span>Use my current location</span></button>
                 <div className={styles.cityPickerSearch}><Search size={15}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search cities…" aria-label="Search forecast cities" autoFocus/></div>
-                <div className={styles.cityPickerList}>{filteredPlaces.map(p => <button type="button" key={p.name} onClick={() => choosePlace(p)}><span>{p.name}</span><small>{p.region}</small></button>)}</div>
+                <div className={styles.cityPickerList}>{filteredPlaces.map(p => <button type="button" key={p.name} onClick={() => choosePlace(p)}><span>{p.name}</span><small>{p.country ? p.country + " · " : ""}{p.region}</small></button>)}</div>
                 {locationError && <p className={styles.locationError}>{locationError}</p>}
               </div>}
               {!cityPickerOpen && locationError && <p className={styles.locationError}>{locationError}</p>}
