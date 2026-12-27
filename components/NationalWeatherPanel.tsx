@@ -102,12 +102,12 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
     return () => controller.abort();
   }, [enabled]);
 
-  const regions = useMemo(() => Array.from(new Set(locations.map(x => x.region))).sort(), [locations]);
+  const regions = useMemo(() => Array.from(new Set(locations.filter(x => country === "all" || x.country === country).map(x => x.region))).sort(), [locations, country]);
   const countries = useMemo(() => Array.from(new Set(locations.map(x => x.country))).sort(), [locations]);
   const filtered = useMemo(() => rows.filter(row =>
     (country === "all" || row.country === country) &&
     (region === "all" || row.region === region) &&
-    (row.name.toLowerCase().includes(search.toLowerCase()) || row.region.toLowerCase().includes(search.toLowerCase()))
+    (row.name.toLowerCase().includes(search.toLowerCase()) || row.region.toLowerCase().includes(search.toLowerCase()) || row.country.toLowerCase().includes(search.toLowerCase()))
   ).sort((a, b) => {
     const av = a[metric], bv = b[metric];
     if (av == null && bv == null) return a.name.localeCompare(b.name);
@@ -128,7 +128,7 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
     {!enabled && <p style={muted}>National data loads only when this section approaches the screen.</p>}
     {enabled && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginTop: 10 }}>
       <label style={muted}>Sort metric<select aria-label="National monitor sort metric" value={metric} onChange={e => setMetric(e.target.value as Metric)} style={{ ...control, display: "block", marginTop: 5 }}>{columns.map(k => <option key={k} value={k}>{metricLabels[k]}</option>)}</select></label>
-      <label style={muted}>Country<select aria-label="Filter by country" value={country} onChange={e => setCountry(e.target.value)} style={{ ...control, display: "block", marginTop: 5 }}><option value="all">All countries</option>{countries.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+      <label style={muted}>Country<select aria-label="Filter by country" value={country} onChange={e => { setCountry(e.target.value); setRegion("all"); }} style={{ ...control, display: "block", marginTop: 5 }}><option value="all">All countries</option>{countries.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
       <label style={muted}>Region<select aria-label="Filter by region" value={region} onChange={e => setRegion(e.target.value)} style={{ ...control, display: "block", marginTop: 5 }}><option value="all">All regions</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
       <label style={muted}>Search city<input aria-label="Search national cities" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a city…" style={{ ...control, display: "block", marginTop: 5 }}/></label>
       <label style={muted}>Order<select aria-label="Sort order" value={sort} onChange={e => setSort(e.target.value as "asc" | "desc")} style={{ ...control, display: "block", marginTop: 5 }}><option value="desc">Highest first</option><option value="asc">Lowest first</option></select></label>
@@ -137,7 +137,7 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
       <button type="button" disabled={loading} onClick={() => void load()} style={{ border: 0, borderRadius: 7, padding: "9px 13px", background: "#167f91", color: "white", fontWeight: 700, cursor: "pointer", opacity: loading ? .55 : 1 }}>Refresh national data</button>
       <span style={muted}>{loading ? "Updating 120 cities…" : rows.length + " / " + locations.length + " locations"}{updatedAt ? " · Updated " + new Date(updatedAt).toLocaleTimeString() : ""}</span>
     </div>}
-    {loading && rows.length === 0 && <p role="status" style={muted}>Loading Morocco-wide forecast…</p>}
+    {loading && rows.length === 0 && <p role="status" style={muted}>Loading North Africa forecast…</p>}
     {error && <p role="alert" style={{ ...muted, color: "#ff9a9a" }}>{error}</p>}
     {rows.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginTop: 12 }}>
       <div style={{ background: "#142a39", borderRadius: 8, padding: 10 }}><span style={{ ...muted, display: "block" }}>Highest {metricLabels[metric].toLowerCase()}</span><strong>{top?.name ?? "—"} · {format(top?.[metric] ?? null, unit)}</strong></div>
@@ -146,7 +146,7 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
     {rows.length > 0 && <div style={{ overflowX: "auto", marginTop: 12 }}>
       <table style={{ width: "100%", minWidth: 700, borderCollapse: "collapse", fontSize: 10 }}>
         <thead><tr>{["City","Country","Region","Temp °C","Rain mm","Precip mm","Snow cm","Wind km/h","Condition"].map(h => <th key={h} style={{ textAlign: "left", padding: 8, color: "#91a9b9", borderBottom: "1px solid #294354" }}>{h}</th>)}</tr></thead>
-        <tbody>{filtered.map(row => <tr key={row.name}>{[row.name,row.country,row.region,format(row.temperature,""),format(row.rain,""),format(row.precipitation,""),format(row.snowfall,""),format(row.wind,""),weatherName(row.code)].map((cell,i)=><td key={i} style={{ padding: 8, borderBottom: "1px solid #1d3443", whiteSpace: i===1 || i===2 ? "normal" : "nowrap" }}>{cell}</td>)}</tr>)}</tbody>
+        <tbody>{filtered.map(row => <tr key={row.country + "-" + row.name}>{[row.name,row.country,row.region,format(row.temperature,""),format(row.rain,""),format(row.precipitation,""),format(row.snowfall,""),format(row.wind,""),weatherName(row.code)].map((cell,i)=><td key={i} style={{ padding: 8, borderBottom: "1px solid #1d3443", whiteSpace: i===1 || i===2 ? "normal" : "nowrap" }}>{cell}</td>)}</tr>)}</tbody>
       </table>
       {filtered.length === 0 && <p style={muted}>No cities match the current filters.</p>}
     </div>}
