@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
-type Location = { name: string; region: string; latitude: number; longitude: number };
+type Location = { name: string; region: string; country: string; latitude: number; longitude: number };
 type CityWeather = Location & { temperature: number | null; rain: number | null; precipitation: number | null; snowfall: number | null; wind: number | null; code: number | null; localTime: string | null };
 type ApiRow = { hourly?: Record<string, unknown>; hourly_units?: Record<string, string>; timezone?: string };
 type ApiPayload = ApiRow | ApiRow[];
@@ -35,6 +35,7 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
   const [metric, setMetric] = useState<Metric>("rain");
   const [search, setSearch] = useState("");
   const [region, setRegion] = useState("all");
+  const [country, setCountry] = useState("all");
   const [sort, setSort] = useState<"desc" | "asc">("desc");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
@@ -102,7 +103,9 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
   }, [enabled]);
 
   const regions = useMemo(() => Array.from(new Set(locations.map(x => x.region))).sort(), [locations]);
+  const countries = useMemo(() => Array.from(new Set(locations.map(x => x.country))).sort(), [locations]);
   const filtered = useMemo(() => rows.filter(row =>
+    (country === "all" || row.country === country) &&
     (region === "all" || row.region === region) &&
     (row.name.toLowerCase().includes(search.toLowerCase()) || row.region.toLowerCase().includes(search.toLowerCase()))
   ).sort((a, b) => {
@@ -111,27 +114,28 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
     if (av == null) return 1;
     if (bv == null) return -1;
     return (sort === "desc" ? -1 : 1) * (av - bv);
-  }), [rows, region, search, metric, sort]);
+  }), [rows, country, region, search, metric, sort]);
   const top = rows.filter(r => r[metric] != null).sort((a,b) => (b[metric] ?? -Infinity) - (a[metric] ?? -Infinity))[0] ?? null;
   const bottom = rows.filter(r => r[metric] != null).sort((a,b) => (a[metric] ?? Infinity) - (b[metric] ?? Infinity))[0] ?? null;
   const unit = metric === "temperature" ? " °C" : metric === "wind" ? " km/h" : metric === "snowfall" ? " cm" : " mm";
 
   return <section ref={sectionRef} style={panel} aria-label="National Moroccan weather monitor">
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      <div><span style={{ color: "#65d2dd", fontSize: 9, letterSpacing: ".08em", fontWeight: 700 }}>MOROCCO WX · NATIONAL MONITOR</span><h2 style={{ margin: "4px 0", fontSize: 16 }}>Morocco-wide city conditions</h2></div>
+      <div><span style={{ color: "#65d2dd", fontSize: 9, letterSpacing: ".08em", fontWeight: 700 }}>NORTH AFRICA WX · REGIONAL MONITOR</span><h2 style={{ margin: "4px 0", fontSize: 16 }}>North Africa city conditions</h2></div>
       <span style={{ color: "#65d2dd", fontSize: 9 }}>ECMWF IFS HRES</span>
     </div>
-    <p style={muted}>One coordinated forecast request covers the app's 40 city and mountain presets. Compare modelled current conditions, find regional extremes and filter the national list.</p>
+    <p style={muted}>One coordinated ECMWF IFS forecast request covers 120 city-centre points across Morocco, Algeria, Tunisia, Libya, Egypt and Mauritania. Compare modelled conditions and filter by country or region.</p>
     {!enabled && <p style={muted}>National data loads only when this section approaches the screen.</p>}
     {enabled && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginTop: 10 }}>
       <label style={muted}>Sort metric<select aria-label="National monitor sort metric" value={metric} onChange={e => setMetric(e.target.value as Metric)} style={{ ...control, display: "block", marginTop: 5 }}>{columns.map(k => <option key={k} value={k}>{metricLabels[k]}</option>)}</select></label>
+      <label style={muted}>Country<select aria-label="Filter by country" value={country} onChange={e => setCountry(e.target.value)} style={{ ...control, display: "block", marginTop: 5 }}><option value="all">All countries</option>{countries.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
       <label style={muted}>Region<select aria-label="Filter by region" value={region} onChange={e => setRegion(e.target.value)} style={{ ...control, display: "block", marginTop: 5 }}><option value="all">All regions</option>{regions.map(r => <option key={r} value={r}>{r}</option>)}</select></label>
       <label style={muted}>Search city<input aria-label="Search national cities" value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a city…" style={{ ...control, display: "block", marginTop: 5 }}/></label>
       <label style={muted}>Order<select aria-label="Sort order" value={sort} onChange={e => setSort(e.target.value as "asc" | "desc")} style={{ ...control, display: "block", marginTop: 5 }}><option value="desc">Highest first</option><option value="asc">Lowest first</option></select></label>
     </div>}
     {enabled && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
       <button type="button" disabled={loading} onClick={() => void load()} style={{ border: 0, borderRadius: 7, padding: "9px 13px", background: "#167f91", color: "white", fontWeight: 700, cursor: "pointer", opacity: loading ? .55 : 1 }}>Refresh national data</button>
-      <span style={muted}>{loading ? "Updating 40 locations…" : rows.length + " / " + locations.length + " locations"}{updatedAt ? " · Updated " + new Date(updatedAt).toLocaleTimeString() : ""}</span>
+      <span style={muted}>{loading ? "Updating 120 cities…" : rows.length + " / " + locations.length + " locations"}{updatedAt ? " · Updated " + new Date(updatedAt).toLocaleTimeString() : ""}</span>
     </div>}
     {loading && rows.length === 0 && <p role="status" style={muted}>Loading Morocco-wide forecast…</p>}
     {error && <p role="alert" style={{ ...muted, color: "#ff9a9a" }}>{error}</p>}
@@ -140,12 +144,12 @@ export default function NationalWeatherPanel({ locations }: { locations: Locatio
       <div style={{ background: "#142a39", borderRadius: 8, padding: 10 }}><span style={{ ...muted, display: "block" }}>Lowest {metricLabels[metric].toLowerCase()}</span><strong>{bottom?.name ?? "—"} · {format(bottom?.[metric] ?? null, unit)}</strong></div>
     </div>}
     {rows.length > 0 && <div style={{ overflowX: "auto", marginTop: 12 }}>
-      <table style={{ width: "100%", minWidth: 610, borderCollapse: "collapse", fontSize: 10 }}>
-        <thead><tr>{["City","Region","Temp °C","Rain mm","Precip mm","Snow cm","Wind km/h","Condition"].map(h => <th key={h} style={{ textAlign: "left", padding: 8, color: "#91a9b9", borderBottom: "1px solid #294354" }}>{h}</th>)}</tr></thead>
-        <tbody>{filtered.map(row => <tr key={row.name}>{[row.name,row.region,format(row.temperature,""),format(row.rain,""),format(row.precipitation,""),format(row.snowfall,""),format(row.wind,""),weatherName(row.code)].map((cell,i)=><td key={i} style={{ padding: 8, borderBottom: "1px solid #1d3443", whiteSpace: i===1 ? "normal" : "nowrap" }}>{cell}</td>)}</tr>)}</tbody>
+      <table style={{ width: "100%", minWidth: 700, borderCollapse: "collapse", fontSize: 10 }}>
+        <thead><tr>{["City","Country","Region","Temp °C","Rain mm","Precip mm","Snow cm","Wind km/h","Condition"].map(h => <th key={h} style={{ textAlign: "left", padding: 8, color: "#91a9b9", borderBottom: "1px solid #294354" }}>{h}</th>)}</tr></thead>
+        <tbody>{filtered.map(row => <tr key={row.name}>{[row.name,row.country,row.region,format(row.temperature,""),format(row.rain,""),format(row.precipitation,""),format(row.snowfall,""),format(row.wind,""),weatherName(row.code)].map((cell,i)=><td key={i} style={{ padding: 8, borderBottom: "1px solid #1d3443", whiteSpace: i===1 || i===2 ? "normal" : "nowrap" }}>{cell}</td>)}</tr>)}</tbody>
       </table>
       {filtered.length === 0 && <p style={muted}>No cities match the current filters.</p>}
     </div>}
-    <p style={{ ...muted, marginBottom: 0 }}>These are ECMWF IFS HRES model-derived values for the nearest available hourly forecast time, not live DGM station observations. City coordinates represent forecast grid points; local terrain, coastal effects and elevation differences can affect accuracy. Missing values remain unavailable rather than being treated as zero.</p>
+    <p style={{ ...muted, marginBottom: 0 }}>These are ECMWF IFS HRES model-derived values for the nearest available hourly forecast time, not live national weather-station observations. Coordinates are approximate city-centre forecast points, not station locations; local terrain, coastal effects and elevation can affect accuracy. Missing values remain unavailable rather than being treated as zero.</p>
   </section>;
 }
