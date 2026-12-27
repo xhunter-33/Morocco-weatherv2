@@ -69,7 +69,7 @@ try {
   await captureRuntime("geolocation");
 
   await page.getByRole("button", { name: "Choose forecast city" }).click();
-  await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Cairo");
+  await page.getByRole("textbox", { name: "Search forecast cities" }).fill("Imlil");
   await page.getByRole("button", { name: /Imlil.*Marrakech-Safi/ }).click();
   await page.getByRole("heading", { name: "Imlil", exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS city picker search and location selection");
@@ -319,7 +319,7 @@ try {
   const nationalRows = nationalPanel.locator("tbody tr");
   if (await nationalRows.count() > 0) {
     if (await nationalRows.count() !== 120) throw new Error("North Africa monitor did not render all 120 city points: " + await nationalRows.count());
-    await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("Imlil");
+    await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("Cairo");
     if (await nationalRows.count() !== 1) throw new Error("National city search did not isolate Cairo");
     await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("");
     console.log("PASS North Africa monitor loads 120 city points and filters city search");
