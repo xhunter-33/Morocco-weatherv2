@@ -1082,5 +1082,186 @@ export const northAfricaCities: NorthAfricaCity[] = [
     "longitude": -9.5,
     "timezone": "Africa/Nouakchott"
   }
+,
+  {
+    "name": "Khartoum",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Khartoum",
+    "latitude": 15.5007,
+    "longitude": 32.5599,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Omdurman",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Khartoum",
+    "latitude": 15.6445,
+    "longitude": 32.4777,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Khartoum North",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Khartoum",
+    "latitude": 15.6392,
+    "longitude": 32.5342,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Port Sudan",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Red Sea",
+    "latitude": 19.6158,
+    "longitude": 37.2164,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Kassala",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Kassala",
+    "latitude": 15.45099,
+    "longitude": 36.39998,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "El Obeid",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "North Kordofan",
+    "latitude": 13.1842,
+    "longitude": 30.2167,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Nyala",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "South Darfur",
+    "latitude": 12.05,
+    "longitude": 24.88,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "El Fasher",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "North Darfur",
+    "latitude": 13.6279,
+    "longitude": 25.3494,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Wad Madani",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Gezira",
+    "latitude": 14.4012,
+    "longitude": 33.5199,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Gedaref",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Al Qadarif",
+    "latitude": 14.0349,
+    "longitude": 35.3834,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Sennar",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Sennar",
+    "latitude": 13.55,
+    "longitude": 33.6,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Kosti",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "White Nile",
+    "latitude": 13.1667,
+    "longitude": 32.6667,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Rabak",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "White Nile",
+    "latitude": 13.1833,
+    "longitude": 32.7333,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Atbara",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "River Nile",
+    "latitude": 17.7022,
+    "longitude": 33.9864,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Dongola",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Northern",
+    "latitude": 19.1667,
+    "longitude": 30.4833,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Merowe",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Northern",
+    "latitude": 18.4704,
+    "longitude": 31.8113,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Ad-Damazin",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Blue Nile",
+    "latitude": 11.7891,
+    "longitude": 34.3592,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Geneina",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "West Darfur",
+    "latitude": 13.45,
+    "longitude": 22.45,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Zalingei",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "Central Darfur",
+    "latitude": 12.9,
+    "longitude": 23.4833,
+    "timezone": "Africa/Khartoum"
+  },
+  {
+    "name": "Ed Daein",
+    "country": "Sudan",
+    "flag": "🇸🇩",
+    "region": "East Darfur",
+    "latitude": 11.4619,
+    "longitude": 26.1258,
+    "timezone": "Africa/Khartoum"
+  }
 ];
-export const northAfricaCountries = ["Morocco", "Algeria", "Tunisia", "Libya", "Egypt", "Mauritania"] as const;
+export const northAfricaCountries = ["Morocco", "Algeria", "Tunisia", "Libya", "Egypt", "Mauritania", "Sudan"] as const;
