@@ -39,7 +39,7 @@ const northAfricaLocations: Place[] = northAfricaCities.map(city => ({
   temp: 0, rain: 0, wind: 0, snow: 0, condition: "",
 }));
 // Preserve key High Atlas forecast points as specialist mountain presets.
-// They are separate from the 120-city national comparison catalogue.
+// They are separate from the 140-city regional comparison catalogue.
 const mountainLocations: Place[] = [
   { name: "Imlil", region: "Marrakech-Safi · High Atlas", country: "Morocco", coords: [-7.92, 31.14], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
   { name: "Oukaimeden", region: "Marrakech-Safi · High Atlas", country: "Morocco", coords: [-7.86, 31.20], temp: 0, rain: 0, wind: 0, snow: 0, condition: "" },
@@ -79,9 +79,9 @@ const forecastModels: { id: ForecastModel; label: string; resolution: string; de
   { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~28 km", description: "Global · AI forecast" },
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
-const NORTH_AFRICA_BOUNDS: [[number, number], [number, number]] = [[-18.5, 14.0], [37.5, 38.5]];
+const NORTH_AFRICA_BOUNDS: [[number, number], [number, number]] = [[-18.5, 3.5], [37.5, 38.5]];
 function isWithinNorthAfricaCoverage(longitude: number, latitude: number): boolean {
-  return longitude >= -18.5 && longitude <= 37.5 && latitude >= 14.0 && latitude <= 38.5;
+  return longitude >= -18.5 && longitude <= 37.5 && latitude >= 3.5 && latitude <= 38.5;
 }
 function readPreference(key: string): string | null {
   try {
@@ -485,7 +485,7 @@ export default function HomePage() {
       zoom: 3.4,
       minZoom: 3,
       maxZoom: 13,
-      maxBounds: [[-20.0, 12.0], [40.0, 40.0]],
+      maxBounds: [[-20.0, 2.0], [40.0, 40.0]],
       renderWorldCopies: false,
       attributionControl: false,
       fadeDuration: 0,
