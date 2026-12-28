@@ -90,8 +90,15 @@ try {
   await layerTrigger.click();
   await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
   const legendPanel = page.locator('section[aria-label="Map legend and forecast timeline"]');
+  const showRainScale = legendPanel.getByRole("button", { name: "Show rain colour scale" });
+  await showRainScale.waitFor({ timeout: 10000 });
+  await showRainScale.click();
   await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 10000 });
   const rainGradient = await legendPanel.locator('[class*="gradient"]').evaluate(node => getComputedStyle(node).backgroundImage);
+  await legendPanel.getByRole("button", { name: "Hide colour scale" }).click();
+  await legendPanel.getByRole("button", { name: "Show rain colour scale" }).waitFor({ timeout: 3000 });
+  await legendPanel.getByRole("button", { name: "Show rain colour scale" }).click();
+  await legendPanel.getByText("Rain colour scale", { exact: true }).waitFor({ timeout: 3000 });
   if (!rainGradient.startsWith("linear-gradient") || !rainGradient.includes("rgba")) {
     throw new Error(`Rain legend gradient is missing or invalid: ${rainGradient}`);
   }
