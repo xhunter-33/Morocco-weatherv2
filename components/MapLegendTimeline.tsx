@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { ChevronDown, Pause, Play } from "lucide-react";
 import { getColorScale } from "@openmeteo/weather-map-layer";
 import styles from "./MapLegendTimeline.module.css";
 
@@ -71,6 +71,7 @@ function dayLabel(date: string) {
 export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap, onSelectHour }: Props) {
   const selectedHourRef = useRef<HTMLButtonElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
   const currentHourIndex = useMemo(() => hours.findIndex(point => point.time === selectedTime), [hours, selectedTime]);
   const days = useMemo(() => {
     const grouped = new Map<string, HourPoint[]>();
@@ -117,20 +118,29 @@ export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap,
   }, [selectedTime]);
 
   return (
-    <section className={styles.panel} aria-label="Map legend and forecast timeline">
-      <div className={styles.legend}>
-        <div className={styles.legendHeading}>
-          <strong>{layer.label} colour scale</strong>
-          <span>{colorScale.unit}</span>
-        </div>
-        <div className={styles.gradient} style={{ background: gradient }} role="img" aria-label={`${layer.label} colour scale from ${layer.scaleMin} to ${layer.scaleMax} ${colorScale.unit}`} />
-        <div className={styles.ticks}>
-          {layer.legend.map((tick, index) => {
-            const position = ((tick.value - layer.scaleMin) / (layer.scaleMax - layer.scaleMin)) * 100;
-            const edge = index === 0 ? "start" : index === layer.legend.length - 1 ? "end" : "middle";
-            return <span key={tick.value} className={styles.tick} data-edge={edge} style={{ left: `${position}%` }}>{tick.label}</span>;
-          })}
-        </div>
+    <section className={`${styles.panel} ${showLegend ? "" : styles.panelCollapsed}`} aria-label="Map legend and forecast timeline">
+      <div className={`${styles.legend} ${showLegend ? "" : styles.legendCollapsed}`}>
+        {showLegend ? (
+          <>
+            <div className={styles.legendHeading}>
+              <strong>{layer.label} colour scale</strong>
+              <span>{colorScale.unit}</span>
+              <button type="button" className={styles.legendToggle} onClick={() => setShowLegend(false)} aria-label="Hide colour scale" title="Hide colour scale">
+                <ChevronDown size={15}/>
+              </button>
+            </div>
+            <div className={styles.gradient} style={{ background: gradient }} role="img" aria-label={`${layer.label} colour scale from ${layer.scaleMin} to ${layer.scaleMax} ${colorScale.unit}`} />
+            <div className={styles.ticks}>
+              {layer.legend.map((tick, index) => {
+                const position = ((tick.value - layer.scaleMin) / (layer.scaleMax - layer.scaleMin)) * 100;
+                const edge = index === 0 ? "start" : index === layer.legend.length - 1 ? "end" : "middle";
+                return <span key={tick.value} className={styles.tick} data-edge={edge} style={{ left: `${position}%` }}>{tick.label}</span>;
+              })}
+            </div>
+          </>
+        ) : (
+          <button type="button" className={styles.legendDot} onClick={() => setShowLegend(true)} style={{ background: gradient }} aria-label={`Show ${layer.label.toLowerCase()} colour scale`} title={`Show ${layer.label.toLowerCase()} colour scale`} />
+        )}
       </div>
       <div className={styles.timeline} aria-label="Choose forecast day and hour">
         <div className={styles.playbackHeader}>
