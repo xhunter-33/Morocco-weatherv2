@@ -1,8 +1,14 @@
 .panel{position:absolute;z-index:6;left:12px;right:12px;bottom:12px;display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:12px;align-items:stretch;padding:11px 12px;border:1px solid #526b76;border-radius:13px;background:rgba(19,35,46,.96);box-shadow:0 8px 28px #0005;backdrop-filter:blur(14px);color:#eaf2f4}
+.panelCollapsed{grid-template-columns:34px minmax(0,1fr);gap:9px;padding:8px 10px}
 .legend{min-width:0;display:flex;flex-direction:column;justify-content:center;padding-right:12px;border-right:1px solid #3a505c}
+.legendCollapsed{align-items:center;padding-right:0;border-right:0}
 .legendHeading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
 .legendHeading strong{font-size:10px;font-weight:750}
 .legendHeading span{font:9px ui-monospace,monospace;color:#a9bec7}
+.legendToggle{display:inline-flex;align-items:center;justify-content:center;flex:none;width:25px;height:25px;padding:0;border:1px solid #55737f;border-radius:7px;background:#1c3744;color:#e2f0f1;cursor:pointer}
+.legendToggle:hover{background:#2a5360;border-color:#82c4bd}
+.legendDot{width:27px;height:27px;flex:none;padding:0;border:2px solid #d9edf0;border-radius:50%;box-shadow:0 1px 7px #0008;cursor:pointer}
+.legendDot:hover{transform:scale(1.08)}
 .gradient{height:9px;border-radius:99px;box-shadow:inset 0 0 0 1px #ffffff24}
 .ticks{position:relative;height:13px;margin-top:6px;color:#b6c6cd;font:8px ui-monospace,monospace}.tick{position:absolute;top:0;white-space:nowrap;transform:translateX(-50%)}.tick[data-edge="start"]{transform:translateX(0)}.tick[data-edge="end"]{transform:translateX(-100%)}
 .timeline{display:flex;flex-direction:column;gap:5px;min-width:0;max-height:108px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#637d87 transparent;padding:1px 1px 3px}
@@ -13,9 +19,8 @@
 .hours button:hover{background:#2b4b57;border-color:#78a9a8;color:#fff}
 .hours button.hourSelected{background:#3a6966;border-color:#9ad4c7;color:#fff;box-shadow:inset 0 0 0 1px #a6d8cb}
 .empty{font-size:9px;color:#a9bbc4;align-self:center}
-@media(max-width:900px){.panel{grid-template-columns:1fr;gap:9px;padding:9px 10px}.legend{padding:0 0 8px;border-right:0;border-bottom:1px solid #3a505c}.legendHeading{margin-bottom:6px}.gradient{height:7px}.timeline{max-height:108px}.day{grid-template-columns:78px minmax(0,1fr);gap:7px}}
+@media(max-width:900px){.panel{grid-template-columns:1fr;gap:9px;padding:9px 10px}.panelCollapsed{grid-template-columns:34px minmax(0,1fr);gap:9px;padding:8px 10px}.legend{padding:0 0 8px;border-right:0;border-bottom:1px solid #3a505c}.legendCollapsed{padding:0;border:0}.legendHeading{margin-bottom:6px}.gradient{height:7px}.timeline{max-height:108px}.day{grid-template-columns:78px minmax(0,1fr);gap:7px}}
 @media(max-width:680px){.panel{left:8px;right:8px;bottom:8px;padding:8px;border-radius:11px}.hours button{width:27px;height:28px}.dayLabel{font-size:8px}.legendHeading strong{font-size:9px}.ticks{font-size:7px}}
-
 .playbackHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;color:#9fb5bf;font:8px ui-monospace,monospace;letter-spacing:.08em}
 .playbackButton{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:68px;height:25px;padding:0 9px;border:1px solid #55737f;border-radius:7px;background:#1c3744;color:#e2f0f1;font:9px ui-monospace,monospace;cursor:pointer}
 .playbackButton:hover:not(:disabled){background:#2a5360;border-color:#82c4bd}
@@ -24,3 +29,4 @@
 :global(.lightTheme) .playbackHeader{color:#617b84}
 :global(.lightTheme) .playbackButton{background:#edf5f4;border-color:#c1d5d6;color:#31545c}
 :global(.lightTheme) .playbackButton:hover:not(:disabled){background:#dcefeb;border-color:#79aaa5}
+:global(.lightTheme) .legendToggle{background:#edf5f4;border-color:#c1d5d6;color:#31545c}
