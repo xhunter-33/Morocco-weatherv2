@@ -2,7 +2,7 @@
   "id": "./",
   "name": "North Africa Weather",
   "short_name": "North Africa WX",
-  "description": "Weather forecasts for 120 cities across Morocco, Algeria, Tunisia, Libya, Egypt and Mauritania.",
+  "description": "Weather forecasts for 140 cities across Morocco, Algeria, Tunisia, Libya, Egypt, Mauritania and Sudan.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
