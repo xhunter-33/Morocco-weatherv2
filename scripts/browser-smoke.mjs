@@ -120,33 +120,23 @@ try {
     console.log("SKIP ECMWF rain raster tile assertion: provider metadata reports no matching rain grid for this run (" + rainStatusText + ")");
   }
 
-  const timelineLayout = await legendPanel.locator('[class*="timeline"]').evaluate(node => getComputedStyle(node).flexDirection);
-  const forecastDayRows = legendPanel.locator('[class*="hours"]');
-  if (timelineLayout !== "column" || await forecastDayRows.count() < 2) {
-    throw new Error("Forecast days are not displayed as separate stacked day rows");
-  }
-  const nextDayHours = legendPanel.locator('[class*="hours"]').nth(1).locator("button");
-  await nextDayHours.nth(12).waitFor({ timeout: 10000 });
-  const selectedHourLabel = await nextDayHours.nth(12).getAttribute("aria-label");
-  const previousMapStatus = await mapStatus.textContent();
-  await nextDayHours.nth(12).click();
-  if (await nextDayHours.nth(12).getAttribute("aria-pressed") !== "true") {
-    throw new Error("Selecting an hour did not update the timeline's selected state");
-  }
+  const dailyForecastRows = page.locator('[class*="dayList"] [class*="dayRow"]');
+  await page.waitForFunction(() => document.querySelectorAll('[class*="dayList"] [class*="dayRow"]').length >= 2, null, { timeout: 30000 });
+  if (await dailyForecastRows.count() < 2) throw new Error("Daily forecast list did not render multiple days");
+  const nextForecastDay = dailyForecastRows.nth(1);
+  const nextForecastDayTitle = await nextForecastDay.getAttribute("title") ?? "";
+  const nextForecastDate = nextForecastDayTitle.match(/(\\d{4}-\\d{2}-\\d{2})/)?.[1];
+  if (!nextForecastDate) throw new Error("Daily forecast row did not expose its forecast date");
+  await nextForecastDay.click();
+  const hourlyChoices = page.locator('[class*="hourStrip"] button');
+  await hourlyChoices.nth(2).waitFor({ timeout: 10000 });
+  const middayChoice = hourlyChoices.nth(2);
+  await middayChoice.click();
   const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
-  const selectedHour = selectedHourLabel?.match(/(\d{2}):00$/)?.[1];
-  if (!selectedHour || !selectedReading?.includes(`T${selectedHour}:00`)) {
-    throw new Error(`Selected map timeline hour did not sync to the point forecast: ${selectedHourLabel} / ${selectedReading}`);
+  if (!selectedReading?.includes(nextForecastDate) || !selectedReading.includes("T12:00")) {
+    throw new Error(`Selecting a daily forecast did not sync its midday point forecast: ${nextForecastDate} / ${selectedReading}`);
   }
-  if (rainStatusText.includes("ECMWF IFS")) {
-    await page.waitForFunction(previous => {
-      const node = document.querySelector('[class*="weatherMapStamp"]');
-      return !!node && node.textContent?.includes("ECMWF IFS") && node.textContent !== previous;
-    }, previousMapStatus, { timeout: 30000 });
-    console.log("PASS day-grouped map timeline updates both point forecast and ECMWF map frame");
-  } else {
-    console.log("PASS day-grouped timeline updates point forecast; ECMWF raster frame unavailable for this run");
-  }
+  console.log("PASS daily forecast selection syncs the hourly point forecast");
   const layerCases = [
     { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C", variable: "temperature_2m" },
     { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s", variable: "wind_speed_10m" },
