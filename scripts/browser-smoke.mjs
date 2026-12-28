@@ -318,11 +318,11 @@ try {
   }, null, { timeout: 45000 });
   const nationalRows = nationalPanel.locator("tbody tr");
   if (await nationalRows.count() > 0) {
-    if (await nationalRows.count() !== 120) throw new Error("North Africa monitor did not render all 120 city points: " + await nationalRows.count());
+    if (await nationalRows.count() !== 140) throw new Error("North Africa monitor did not render all 140 city points: " + await nationalRows.count());
     await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("Cairo");
     if (await nationalRows.count() !== 1) throw new Error("National city search did not isolate Cairo");
     await nationalPanel.getByRole("textbox", { name: "Search national cities" }).fill("");
-    console.log("PASS North Africa monitor loads 120 city points and filters city search");
+    console.log("PASS North Africa monitor loads 140 city points and filters city search");
   } else {
     const nationalError = (await nationalPanel.locator('[role="alert"]').first().textContent()) ?? "";
     if (!nationalError || /400|Bad Request/i.test(nationalError)) throw new Error("National monitor returned an invalid upstream request instead of usable data: " + nationalError);
