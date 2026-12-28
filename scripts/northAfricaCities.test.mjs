@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { northAfricaCities, northAfricaCountries } from "../data/northAfricaCities.ts";
 
-test("catalogue contains exactly 120 city points across six countries", () => {
-  assert.equal(northAfricaCities.length, 120);
+test("catalogue contains exactly 140 city points across seven countries", () => {
+  assert.equal(northAfricaCities.length, 140);
   assert.deepEqual([...new Set(northAfricaCities.map(city => city.country))].sort(), [...northAfricaCountries].sort());
 });
 
@@ -32,6 +32,6 @@ test("every city has valid coordinates and an IANA timezone", () => {
 test("all catalogued points fit the North Africa map extent", () => {
   for (const city of northAfricaCities) {
     assert.ok(city.longitude >= -18.5 && city.longitude <= 37.5, city.name + " longitude outside map");
-    assert.ok(city.latitude >= 14 && city.latitude <= 38.5, city.name + " latitude outside map");
+    assert.ok(city.latitude >= 3.5 && city.latitude <= 38.5, city.name + " latitude outside map");
   }
 });
