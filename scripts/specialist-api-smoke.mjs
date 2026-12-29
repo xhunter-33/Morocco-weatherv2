@@ -12,14 +12,38 @@ const checks = [
 ];
 
 for (const check of checks) {
-  const response = await fetch(check.url, { signal: AbortSignal.timeout(25000) });
-  const body = await response.json().catch(() => null);
-  if (response.status === 429) {
-    console.log(`SKIP ${check.name}: provider rate limit (429); application must show unavailable guidance gracefully.`);
+  let response;
+  let body = null;
+  let transientFailure = "";
+  // Public forecast APIs occasionally time out or return a transient 5xx.
+  // Retry once, then report an upstream outage as a skipped live check;
+  // malformed successful responses and persistent client errors still fail.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await fetch(check.url, { signal: AbortSignal.timeout(25000) });
+      body = await response.json().catch(() => null);
+      if (response.status === 429) {
+        transientFailure = "provider rate limit (429)";
+        break;
+      }
+      if (response.status >= 500) {
+        transientFailure = `provider HTTP ${response.status}`;
+        if (attempt === 0) continue;
+        break;
+      }
+      transientFailure = "";
+      break;
+    } catch (error) {
+      transientFailure = error instanceof Error ? error.name + ": " + error.message : "network failure";
+      if (attempt === 0) continue;
+    }
+  }
+  if (transientFailure) {
+    console.log(`SKIP ${check.name}: ${transientFailure}; live provider unavailable after retry, application must handle this gracefully.`);
     continue;
   }
-  if (!response.ok || !body || body.error) {
-    throw new Error(`${check.name} failed with HTTP ${response.status}: ${body?.reason ?? "invalid JSON response"}`);
+  if (!response || !response.ok || !body || body.error) {
+    throw new Error(`${check.name} failed with HTTP ${response?.status ?? "no response"}: ${body?.reason ?? "invalid JSON response"}`);
   }
   for (const [section, variable] of check.required) {
     if (!Array.isArray(body?.[section]?.[variable])) {

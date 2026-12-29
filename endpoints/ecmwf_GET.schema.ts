@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const schema = z.object({
-  latitude: z.number().min(21).max(36),
-  longitude: z.number().min(-17.2).max(-1),
+  latitude: z.number().min(8).max(38),
+  longitude: z.number().min(-18).max(38),
   model: z.enum(["ecmwf_ifs_hres", "ncep_gfs_global", "icon_global", "ukmo_global_deterministic_10km", "ecmwf_aifs025_single", "cma_grapes_global"]),
 });
 
@@ -44,6 +44,7 @@ export const forecastResponseSchema = z.object({
   hourly: hourlySchema,
   daily: z.object({
     time: z.array(z.string()),
+    weather_code: numericSeries,
     temperature_2m_max: numericSeries,
     temperature_2m_min: numericSeries,
     precipitation_sum: numericSeries,
@@ -94,6 +95,30 @@ function assertAlignedSeries(times: string[], series: Record<string, unknown[]>)
   }
 }
 
+function unixTimeToLocalDateTime(timestamp: number, timezone: string): string {
+  const epochMs = timestamp * 1000;
+  // Morocco returned to permanent UTC+0 on 20 September 2026. Formatting the
+  // epoch in UTC avoids stale timezone databases applying an obsolete +01.
+  const effectiveTimezone = timezone === "Africa/Casablanca" && epochMs >= Date.UTC(2026, 8, 20)
+    ? "UTC"
+    : timezone;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: effectiveTimezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(epochMs));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
+function normalizeApiTimes(values: (string | number)[], timezone: string): string[] {
+  return values.map(value => typeof value === "number" ? unixTimeToLocalDateTime(value, timezone) : value);
+}
+
 export const getForecast = async (input: InputType, init?: RequestInit): Promise<OutputType> => {
   const valid = schema.parse(input);
   const requestedHourly = [...baseHourly, ...diagnosticVariables[valid.model]];
@@ -101,9 +126,10 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     latitude: String(valid.latitude),
     longitude: String(valid.longitude),
     hourly: requestedHourly.join(","),
-    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max",
     forecast_days: "7",
     timezone: "auto",
+    timeformat: "unixtime",
     wind_speed_unit: "kmh",
   });
 
@@ -134,25 +160,37 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     timezone_abbreviation: z.string(),
     utc_offset_seconds: z.number(),
     generationtime_ms: z.number(),
-    hourly: z.object({ time: z.array(z.string()) }).passthrough(),
+    hourly: z.object({ time: z.array(z.union([z.string(), z.number().finite()])) }).passthrough(),
     daily: z.object({
-      time: z.array(z.string()),
+      time: z.array(z.union([z.string(), z.number().finite()])),
+      weather_code: numericSeries,
       temperature_2m_max: numericSeries,
       temperature_2m_min: numericSeries,
       precipitation_sum: numericSeries,
       snowfall_sum: numericSeries,
-      sunrise: z.array(z.string()),
-      sunset: z.array(z.string()),
+      sunrise: z.array(z.union([z.string(), z.number().finite()])),
+      sunset: z.array(z.union([z.string(), z.number().finite()])),
       uv_index_max: numericSeries,
     }),
   }).safeParse(raw);
 
   if (!envelope.success) {
-    throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
+    throw new Error(`Weather model ${valid.model} returned an unexpected response envelope: ${JSON.stringify(envelope.error.issues)}`);
   }
 
-  const hourlyTime = envelope.data.hourly.time;
+  const apiTimezone = envelope.data.timezone;
+  const moroccoPermanentUtc = apiTimezone === "Africa/Casablanca" && new Date().getTime() >= Date.UTC(2026, 8, 20);
+  const hourlyTime = normalizeApiTimes(envelope.data.hourly.time, apiTimezone);
+  const normalizedDaily = {
+    ...envelope.data.daily,
+    // Daily API timestamps are Unix seconds too, but the app's daily keys
+    // are calendar dates. Keep them date-only so they match hourly local dates.
+    time: normalizeApiTimes(envelope.data.daily.time, apiTimezone).map(value => value.slice(0, 10)),
+    sunrise: normalizeApiTimes(envelope.data.daily.sunrise, apiTimezone),
+    sunset: normalizeApiTimes(envelope.data.daily.sunset, apiTimezone),
+  };
   const normalizedHourly = {
+    ...envelope.data.hourly,
     time: hourlyTime,
     temperature_2m: requiredSeries(envelope.data.hourly.temperature_2m, "temperature", hourlyTime.length),
     weather_code: requiredSeries(envelope.data.hourly.weather_code, "weather condition code", hourlyTime.length),
@@ -175,22 +213,26 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   };
 
   assertAlignedSeries(hourlyTime, normalizedHourly);
-  assertAlignedSeries(envelope.data.daily.time, {
-    temperature_2m_max: envelope.data.daily.temperature_2m_max,
-    temperature_2m_min: envelope.data.daily.temperature_2m_min,
-    precipitation_sum: envelope.data.daily.precipitation_sum,
-    snowfall_sum: envelope.data.daily.snowfall_sum,
-    sunrise: envelope.data.daily.sunrise,
-    sunset: envelope.data.daily.sunset,
-    uv_index_max: envelope.data.daily.uv_index_max,
+  assertAlignedSeries(normalizedDaily.time, {
+    weather_code: normalizedDaily.weather_code,
+    temperature_2m_max: normalizedDaily.temperature_2m_max,
+    temperature_2m_min: normalizedDaily.temperature_2m_min,
+    precipitation_sum: normalizedDaily.precipitation_sum,
+    snowfall_sum: normalizedDaily.snowfall_sum,
+    sunrise: normalizedDaily.sunrise,
+    sunset: normalizedDaily.sunset,
+    uv_index_max: normalizedDaily.uv_index_max,
   });
 
   const parsed = forecastResponseSchema.safeParse({
     ...envelope.data,
+    timezone_abbreviation: moroccoPermanentUtc ? "GMT" : envelope.data.timezone_abbreviation,
+    utc_offset_seconds: moroccoPermanentUtc ? 0 : envelope.data.utc_offset_seconds,
     hourly: normalizedHourly,
+    daily: normalizedDaily,
   });
   if (!parsed.success) {
-    throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
+    throw new Error(`Weather model ${valid.model} returned invalid normalized data: ${JSON.stringify(parsed.error.issues)}`);
   }
 
   return parsed.data;

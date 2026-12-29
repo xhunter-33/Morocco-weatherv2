@@ -22,6 +22,20 @@ export type EnsembleForecast = {
   hourly: Record<string, unknown[]> & { time: string[] };
 };
 
+function normalizeEnsembleTimestamp(value: string | number, timezone: string): string {
+  if (typeof value === "string") return value;
+  const epochMs = value * 1000;
+  const effectiveTimezone = timezone === "Africa/Casablanca" && epochMs >= Date.UTC(2026, 8, 20)
+    ? "UTC"
+    : timezone;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: effectiveTimezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(epochMs));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
 const ensembleModels = [
   { id: "ecmwf_ifs025_ensemble", label: "ECMWF IFS ENS" },
   { id: "ecmwf_aifs025_ensemble", label: "ECMWF AIFS ENS" },
@@ -45,6 +59,7 @@ async function fetchEnsembleModel(
     hourly: "temperature_2m,precipitation,rain,snowfall",
     forecast_days: "7",
     timezone: "auto",
+    timeformat: "unixtime",
     cell_selection: "land",
   });
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(25_000)]);
@@ -55,13 +70,14 @@ async function fetchEnsembleModel(
   if (!response.ok) {
     throw new Error(`${model.label} returned HTTP ${response.status}`);
   }
-  const raw = await response.json() as { hourly?: Record<string, unknown> };
+  const raw = await response.json() as { timezone?: string; hourly?: Record<string, unknown> };
   const source = raw.hourly;
+  const timezone = raw.timezone ?? "UTC";
   if (!source || !Array.isArray(source.time) || source.time.length === 0 ||
-      !source.time.every((value): value is string => typeof value === "string")) {
+      !source.time.every((value): value is string | number => typeof value === "string" || (typeof value === "number" && Number.isFinite(value)))) {
     throw new Error(`${model.label} returned an invalid hourly timeline`);
   }
-  const time = source.time as string[];
+  const time = source.time.map(value => normalizeEnsembleTimestamp(value, timezone));
   const hourly: Record<string, unknown[]> & { time: string[] } = { time };
   for (const [key, value] of Object.entries(source)) {
     if (key === "time" || !Array.isArray(value)) continue;
@@ -109,6 +125,8 @@ export function useEnsembleForecast(latitude: number, longitude: number, enabled
 
 export type SupplementalDiagnostics = {
   time: string[];
+  dailyTime: string[];
+  uv_index_max: (number | null)[];
   cape: (number | null)[];
   convective_inhibition: (number | null)[];
   lifted_index: (number | null)[];
@@ -129,6 +147,7 @@ export function useSupplementalDiagnostics(latitude: number, longitude: number, 
         longitude: String(longitude),
         models: "ncep_gfs_global",
         hourly: "cape,convective_inhibition,lifted_index,freezing_level_height,visibility",
+        daily: "uv_index_max",
         forecast_days: "7",
         timezone: "auto",
         cell_selection: "land",
@@ -140,19 +159,25 @@ export function useSupplementalDiagnostics(latitude: number, longitude: number, 
         signal: requestSignal,
       });
       if (!response.ok) throw new Error(`GFS diagnostic fallback returned HTTP ${response.status}`);
-      const raw = await response.json() as { hourly?: Record<string, unknown> };
+      const raw = await response.json() as { hourly?: Record<string, unknown>; daily?: Record<string, unknown> };
       const hourly = raw.hourly;
+      const daily = raw.daily;
       if (!hourly || !Array.isArray(hourly.time) || hourly.time.length === 0) {
         throw new Error("GFS diagnostic fallback returned no hourly timeline");
       }
       const time = hourly.time as string[];
-      const readSeries = (key: keyof Omit<SupplementalDiagnostics, "time">) => {
+      const dailyTime = daily && Array.isArray(daily.time) ? daily.time.filter((value): value is string => typeof value === "string") : [];
+      const uvValues = daily && Array.isArray(daily.uv_index_max) ? daily.uv_index_max : [];
+      const uv_index_max = dailyTime.map((_, index) => typeof uvValues[index] === "number" && Number.isFinite(uvValues[index]) ? uvValues[index] as number : null);
+      const readSeries = (key: "cape" | "convective_inhibition" | "lifted_index" | "freezing_level_height" | "visibility") => {
         const values = hourly[key];
         if (!Array.isArray(values) || values.length !== time.length) return time.map(() => null);
         return values.map(value => typeof value === "number" && Number.isFinite(value) ? value : null);
       };
       return {
         time,
+        dailyTime,
+        uv_index_max,
         cape: readSeries("cape"),
         convective_inhibition: readSeries("convective_inhibition"),
         lifted_index: readSeries("lifted_index"),
@@ -172,6 +197,7 @@ export type UpperAirDiagnostics = {
   wind_direction_850hPa: (number | null)[];
   geopotential_height_500hPa: (number | null)[];
   vertical_velocity_700hPa: (number | null)[];
+  temperature_500hPa: (number | null)[];
 };
 
 export function useUpperAirDiagnostics(latitude: number, longitude: number, enabled = true) {
@@ -194,6 +220,7 @@ export function useUpperAirDiagnostics(latitude: number, longitude: number, enab
           "wind_direction_850hPa",
           "geopotential_height_500hPa",
           "vertical_velocity_700hPa",
+          "temperature_500hPa",
         ].join(","),
         forecast_days: "7",
         timezone: "auto",
@@ -226,6 +253,7 @@ export function useUpperAirDiagnostics(latitude: number, longitude: number, enab
         wind_direction_850hPa: readSeries("wind_direction_850hPa"),
         geopotential_height_500hPa: readSeries("geopotential_height_500hPa"),
         vertical_velocity_700hPa: readSeries("vertical_velocity_700hPa"),
+        temperature_500hPa: readSeries("temperature_500hPa"),
       };
       const available = Object.entries(result).filter(([key, values]) => key !== "time" && (values as (number | null)[]).some(value => value != null));
       if (!available.length) throw new Error("ECMWF upper-air feed returned no numeric diagnostics");

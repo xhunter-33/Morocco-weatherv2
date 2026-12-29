@@ -86,6 +86,18 @@ try {
   console.log("PASS map tap selects a coordinate forecast without city-dot markers");
   await captureRuntime("map coordinate selection");
 
+  const status = page.locator("[class*=\"topMeta\"] strong").first();
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[class*="topMeta"] strong');
+    return !!node && node.textContent?.trim() !== "CONNECTING";
+  }, null, { timeout: 65000 });
+  const forecastStatus = (await status.textContent())?.trim();
+  if (forecastStatus !== "MODEL FORECAST") {
+    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). Forecast detail: ${await status.getAttribute("title") ?? "none"}. API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
+  }
+  console.log("PASS point forecast reaches the ready UI");
+  await captureRuntime("live forecast");
+
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
   await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
@@ -136,15 +148,37 @@ try {
   if (await dailyForecastRows.count() >= 2) {
     const nextForecastDay = dailyForecastRows.nth(1);
     const nextForecastDayTitle = await nextForecastDay.getAttribute("title") ?? "";
-    const nextForecastDate = nextForecastDayTitle.match(/(\\d{4}-\\d{2}-\\d{2})/)?.[1];
+    const nextForecastDate = nextForecastDayTitle.match(/(\d{4}-\d{2}-\d{2})/)?.[1];
     if (!nextForecastDate) throw new Error("Daily forecast row did not expose its forecast date");
     await nextForecastDay.click();
     const hourlyChoices = page.locator('[class*="hourStrip"] button');
-    await hourlyChoices.nth(2).waitFor({ timeout: 10000 });
-    await hourlyChoices.nth(2).click();
+    // React must commit the selected-day state before the derived hourly
+    // shortcuts exist. Wait for the UI rather than sampling the DOM immediately
+    // after the click (which races the state update on slower CI runners).
+    await page.waitForFunction(date => {
+      const rows = Array.from(document.querySelectorAll('[class*="dayList"] [class*="dayRow"]'));
+      return rows.some(row => row.getAttribute("aria-pressed") === "true" && row.getAttribute("title")?.includes(date));
+    }, nextForecastDate, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelectorAll('[class*="hourStrip"] button').length > 0, null, { timeout: 5000 }).catch(async () => {
+      const diagnostics = await page.evaluate(() => ({
+        heading: document.querySelector('[class*="forecastDate"]')?.textContent,
+        selectedDay: Array.from(document.querySelectorAll('[class*="dayList"] [class*="dayRow"]')).find(row => row.getAttribute("aria-pressed") === "true")?.getAttribute("title"),
+        hourlyChoices: document.querySelectorAll('[class*="hourStrip"] button').length,
+        timeline: document.querySelector('[class*="timelineLabel"]')?.textContent,
+      }));
+      throw new Error(`Selected ${nextForecastDate} but no hourly shortcuts appeared: ${JSON.stringify(diagnostics)}`);
+    });
+    const hourlyChoiceCount = await hourlyChoices.count();
+    if (hourlyChoiceCount === 0) throw new Error(`Selecting ${nextForecastDate} produced no hourly choices after the selected-day state committed`);
+    // Prefer the 12:00 card when present; near the start/end of a forecast
+    // window fewer fixed-hour shortcuts may be available.
+    await hourlyChoices.nth(Math.min(2, hourlyChoiceCount - 1)).click();
     const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
-    if (!selectedReading?.includes(nextForecastDate) || !selectedReading.includes("T12:00")) {
-      throw new Error(`Selecting a daily forecast did not sync its midday point forecast: ${nextForecastDate} / ${selectedReading}`);
+    const expectedDateLabel = await page.evaluate(date => new Intl.DateTimeFormat(undefined, {
+      weekday: "short", day: "2-digit", month: "short", timeZone: "UTC",
+    }).format(new Date(date + "T12:00:00Z")), nextForecastDate);
+    if (!selectedReading?.includes(expectedDateLabel) || /\d{4}-\d{2}-\d{2}T/.test(selectedReading)) {
+      throw new Error(`Selecting a daily forecast did not sync the formatted point forecast date: ${nextForecastDate} / ${expectedDateLabel} / ${selectedReading}`);
     }
     console.log("PASS daily forecast selection syncs the hourly point forecast");
   }
@@ -221,18 +255,6 @@ try {
   await pauseAnimation.click();
   console.log("PASS forecast playback advances map and point forecast frames and pauses on demand");
 
-
-  const status = page.locator("[class*=\"topMeta\"] strong").first();
-  await page.waitForFunction(() => {
-    const node = document.querySelector('[class*="topMeta"] strong');
-    return !!node && node.textContent?.trim() !== "CONNECTING";
-  }, null, { timeout: 65000 });
-  const forecastStatus = (await status.textContent())?.trim();
-  if (forecastStatus !== "MODEL FORECAST") {
-    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
-  }
-  console.log("PASS point forecast reaches the ready UI");
-  await captureRuntime("live forecast");
 
   await layerTrigger.click();
   await page.getByRole("button", { name: /Temperature.*°C/ }).click();

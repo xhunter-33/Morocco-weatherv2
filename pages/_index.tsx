@@ -73,10 +73,10 @@ const mapStyles = {
 type BaseMapStyle = keyof typeof mapStyles;
 const forecastModels: { id: ForecastModel; label: string; resolution: string; description: string }[] = [
   { id: "ecmwf_ifs_hres", label: "ECMWF IFS HRES", resolution: "9 km", description: "Global · physics-based" },
-  { id: "ncep_gfs_global", label: "NOAA GFS", resolution: "~22 km", description: "Global · independent US model" },
-  { id: "icon_global", label: "DWD ICON Global", resolution: "~13 km", description: "Global · German model" },
+  { id: "ncep_gfs_global", label: "NOAA GFS", resolution: "~13 km", description: "Global · independent US model" },
+  { id: "icon_global", label: "DWD ICON Global", resolution: "~11 km", description: "Global · German model" },
   { id: "ukmo_global_deterministic_10km", label: "UKMO Global", resolution: "10 km", description: "Global · UK Met Office" },
-  { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~28 km", description: "Global · AI forecast" },
+  { id: "ecmwf_aifs025_single", label: "ECMWF AIFS", resolution: "~25 km", description: "Global · AI forecast" },
   { id: "cma_grapes_global", label: "CMA GRAPES", resolution: "~15 km", description: "Global · Chinese model" },
 ];
 const NORTH_AFRICA_BOUNDS: [[number, number], [number, number]] = [[-18.5, 3.5], [37.5, 38.5]];
@@ -122,6 +122,9 @@ function forecastTimeToEpoch(value: string, timezone: string): number {
   const [year, month, day] = datePart.split("-").map(Number);
   const [hour = 0, minute = 0, second = 0] = timePart.split(":").map(Number);
   const naiveUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  // Morocco's permanent UTC+0 rule took effect on 20 September 2026.
+  // Some embedded browsers ship older tzdata; avoid a stale +1h offset.
+  if (timezone === "Africa/Casablanca" && datePart >= "2026-09-20") return naiveUtc;
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
@@ -129,6 +132,39 @@ function forecastTimeToEpoch(value: string, timezone: string): number {
   const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0);
   const representedUtc = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
   return naiveUtc - (representedUtc - naiveUtc);
+}
+function formatForecastTime(value: string, timezone: string, clockFormat: "12" | "24", weekday = false): string {
+  const fixedMoroccoTime = timezone === "Africa/Casablanca" && value.slice(0, 10) >= "2026-09-20";
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: fixedMoroccoTime ? "UTC" : timezone,
+    ...(weekday ? { weekday: "short" as const } : {}),
+    hour: "2-digit", minute: "2-digit",
+    hourCycle: clockFormat === "24" ? "h23" : "h12",
+  }).format(new Date(forecastTimeToEpoch(value, timezone)));
+}
+function formatForecastDateTime(value: string, timezone: string, clockFormat: "12" | "24"): string {
+  const fixedMoroccoTime = timezone === "Africa/Casablanca" && value.slice(0, 10) >= "2026-09-20";
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: fixedMoroccoTime ? "UTC" : timezone,
+    weekday: "short", day: "2-digit", month: "short",
+    hour: "2-digit", minute: "2-digit",
+    hourCycle: clockFormat === "24" ? "h23" : "h12",
+  }).format(new Date(forecastTimeToEpoch(value, timezone)));
+}
+function weatherCodeLabel(code: number | null | undefined): string {
+  if (code == null) return "Conditions unavailable";
+  if (code === 0) return "Clear sky";
+  if (code === 1) return "Mainly clear";
+  if (code === 2) return "Partly cloudy";
+  if (code === 3) return "Overcast";
+  if (code === 45 || code === 48) return "Fog";
+  if ([51,53,55,56,57].includes(code)) return "Drizzle";
+  if ([61,63,65,66,67].includes(code)) return "Rain";
+  if ([71,73,75,77].includes(code)) return "Snow";
+  if ([80,81,82].includes(code)) return "Rain showers";
+  if ([85,86].includes(code)) return "Snow showers";
+  if ([95,96,99].includes(code)) return "Thunderstorm";
+  return "Conditions unavailable";
 }
 
 export default function HomePage() {
@@ -197,7 +233,8 @@ export default function HomePage() {
     observer.observe(panel);
     return () => observer.disconnect();
   }, [ensembleEnabled]);
-  const currentLocalHour = forecast ? new Date().toLocaleString("sv-SE", { timeZone: forecast.timezone }).replace(" ", "T").slice(0, 13) : "";
+  const currentDisplayTimezone = forecast?.timezone === "Africa/Casablanca" && new Date().toISOString().slice(0, 10) >= "2026-09-20" ? "UTC" : forecast?.timezone ?? "Africa/Casablanca";
+  const currentLocalHour = forecast ? new Date().toLocaleString("sv-SE", { timeZone: currentDisplayTimezone }).replace(" ", "T").slice(0, 13) : "";
   const rawFirstIndex = forecast ? forecast.hourly.time.findIndex(t => t.slice(0, 13) >= currentLocalHour) : 0;
   const firstIndex = Math.max(0, rawFirstIndex);
   const hourIndices = useMemo(() => Array.from({ length: forecastHours }, (_, i) => Math.min(firstIndex + i, Math.max(0, (forecast?.hourly.time.length ?? 1) - 1))), [forecastHours, firstIndex, forecast?.hourly.time.length]);
@@ -211,23 +248,24 @@ export default function HomePage() {
   const hasPrecipitationChartValues = precipitationChartRows.some(row => row.amount != null);
   const hourLabels = useMemo(() => visibleHourIndices.map(i => {
     if (!forecast) return "--:--";
-    const [hours, minutes] = forecast.hourly.time[i].slice(11, 16).split(":").map(Number);
-    if (clockFormat === "24") return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-    return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
+    return formatForecastTime(forecast.hourly.time[i], forecast.timezone, clockFormat);
   }), [visibleHourIndices, forecast?.hourly.time, clockFormat]);
   const selectedForecastIndex = visibleHourIndices[hour] ?? 0;
   const ensembleRows = useMemo(() => {
     const targetTime = forecast?.hourly.time[selectedForecastIndex];
     if (!targetTime || !ensembleQuery.data?.length) return [];
     const targetMs = Date.parse(targetTime);
-    return ensembleQuery.data.map(dataset => {
+    const rows = ensembleQuery.data.map(dataset => {
       let nearestIndex = 0;
       let nearestGap = Number.POSITIVE_INFINITY;
       dataset.hourly.time.forEach((time, index) => {
         const gap = Math.abs(Date.parse(time) - targetMs);
         if (gap < nearestGap) { nearestGap = gap; nearestIndex = index; }
       });
-      if (nearestGap > 6 * 60 * 60 * 1000) return null;
+      // Compare only genuinely aligned valid hours. A six-hour tolerance can
+      // mix different parts of a changing temperature curve and create false
+      // inter-model outliers. Open-Meteo interpolates ensemble output hourly.
+      if (nearestGap > 90 * 60 * 1000) return null;
       const memberSeries = (variable: string) => Object.entries(dataset.hourly)
         .filter(([key, values]) => new RegExp("^" + variable + "_member\\d+$").test(key) && Array.isArray(values))
         .map(([, values]) => values as unknown[]);
@@ -276,7 +314,9 @@ export default function HomePage() {
         label: dataset.label,
         members: temperatures.length,
         temperatureLow: quantile(temperatures, 0.1),
+        temperatureMedian: quantile(temperatures, 0.5),
         temperatureHigh: quantile(temperatures, 0.9),
+        timeOffsetMinutes: Math.round((Date.parse(dataset.hourly.time[nearestIndex]) - targetMs) / 60_000),
         precipitationChance: probability(precipitation, value => value > 0.1),
         snowChance: probability(snowfall, value => value > 0.1),
         freezingChance: probability(temperatures, value => value <= 0),
@@ -289,16 +329,40 @@ export default function HomePage() {
         snow24hRange: range(snow24h),
       };
     }).filter((row): row is NonNullable<typeof row> => row !== null && row.members > 0);
+    const modelMedians = rows.map(row => row.temperatureMedian).filter((value): value is number => value != null);
+    const sortedMedians = [...modelMedians].sort((a, b) => a - b);
+    const acrossQuantile = (fraction: number) => sortedMedians.length
+      ? sortedMedians[Math.min(sortedMedians.length - 1, Math.max(0, Math.round((sortedMedians.length - 1) * fraction)))]
+      : null;
+    const interModelMedian = acrossQuantile(0.5);
+    const interModelIqr = acrossQuantile(0.75) != null && acrossQuantile(0.25) != null
+      ? acrossQuantile(0.75)! - acrossQuantile(0.25)!
+      : null;
+    const outlierThreshold = interModelIqr == null ? 3 : Math.max(3, 1.5 * interModelIqr);
+    return rows.map(row => ({
+      ...row,
+      temperatureOutlier: modelMedians.length >= 4 && interModelMedian != null &&
+        row.temperatureMedian != null && Math.abs(row.temperatureMedian - interModelMedian) > outlierThreshold,
+    }));
   }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
   const ensembleSpreadSummary = useMemo(() => {
     const precipitationValues = ensembleRows.map(row => row.precipitationChance).filter((value): value is number => value != null);
     const lows = ensembleRows.map(row => row.temperatureLow).filter((value): value is number => value != null);
     const highs = ensembleRows.map(row => row.temperatureHigh).filter((value): value is number => value != null);
+    const modelMedians = ensembleRows.map(row => row.temperatureMedian).filter((value): value is number => value != null).sort((a, b) => a - b);
+    const quantile = (fraction: number) => modelMedians.length
+      ? modelMedians[Math.min(modelMedians.length - 1, Math.max(0, Math.round((modelMedians.length - 1) * fraction)))]
+      : null;
+    const interModelMedian = quantile(0.5);
+    const interModelIqr = quantile(0.75) != null && quantile(0.25) != null ? quantile(0.75)! - quantile(0.25)! : null;
     return {
       precipitationMin: precipitationValues.length ? Math.min(...precipitationValues) : null,
       precipitationMax: precipitationValues.length ? Math.max(...precipitationValues) : null,
       temperatureMin: lows.length ? Math.min(...lows) : null,
       temperatureMax: highs.length ? Math.max(...highs) : null,
+      interModelMedian,
+      interModelIqr,
+      outlierCount: ensembleRows.filter(row => row.temperatureOutlier).length,
       systems: ensembleRows.length,
     };
   }, [ensembleRows]);
@@ -371,8 +435,11 @@ export default function HomePage() {
   const dailyRows = useMemo(() => forecast?.daily.time.slice(0, 5).map((date, i) => {
     const dayHours = forecast.hourly.time.map((time, index) => time.slice(0, 10) === date ? index : -1).filter(index => index >= 0);
     const noonIndex = dayHours.find(index => forecast.hourly.time[index].slice(11, 13) === "12") ?? dayHours[0];
-    return { date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i], sunrise: forecast.daily.sunrise[i], sunset: forecast.daily.sunset[i], uvMax: forecast.daily.uv_index_max[i], weatherCode: noonIndex == null ? null : forecast.hourly.weather_code[noonIndex] };
-  }) ?? [], [forecast?.daily, forecast?.hourly.time, forecast?.hourly.weather_code]);
+    const fallbackUvIndex = supplementalDiagnostics?.dailyTime.indexOf(date) ?? -1;
+    const modelUv = forecast.daily.uv_index_max[i];
+    const gfsUv = fallbackUvIndex >= 0 ? supplementalDiagnostics?.uv_index_max[fallbackUvIndex] ?? null : null;
+    return { date, hi: forecast.daily.temperature_2m_max[i], lo: forecast.daily.temperature_2m_min[i], rain: forecast.daily.precipitation_sum[i], snow: forecast.daily.snowfall_sum[i], sunrise: forecast.daily.sunrise[i], sunset: forecast.daily.sunset[i], uvMax: modelUv ?? gfsUv, uvSource: modelUv != null ? activeForecastModel.label : gfsUv != null ? "GFS fallback" : "Unavailable", weatherCode: forecast.daily.weather_code[i] ?? (noonIndex == null ? null : forecast.hourly.weather_code[noonIndex]) };
+  }) ?? [], [forecast?.daily, forecast?.hourly.time, forecast?.hourly.weather_code, supplementalDiagnostics?.dailyTime, supplementalDiagnostics?.uv_index_max, activeForecastModel.label]);
   const requestLocation = () => {
     setLocationError("");
     if (!navigator.geolocation) {
@@ -609,13 +676,13 @@ export default function HomePage() {
         map.addSource(sourceId, { type: "raster", url: sourceUrl, tileSize: 256 });
         map.addLayer({ id: layerId, type: "raster", source: sourceId, layout: { visibility: "visible" }, paint: { "raster-opacity": 0.76, "raster-fade-duration": 0 } });
       }
-      setWeatherMapStatus("ECMWF IFS · " + new Date(weatherValidTimes[validIndex]).toLocaleString([], { timeZone: forecast?.timezone ?? "Africa/Casablanca", weekday: "short", hour: "2-digit", minute: "2-digit" }) + " · " + selectedLayer.unit + " · " + variable);
+      setWeatherMapStatus("ECMWF IFS · " + new Intl.DateTimeFormat(undefined, { timeZone: forecast?.timezone === "Africa/Casablanca" && weatherValidTimes[validIndex].slice(0, 10) >= "2026-09-20" ? "UTC" : forecast?.timezone ?? "UTC", weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: clockFormat === "24" ? "h23" : "h12" }).format(new Date(weatherValidTimes[validIndex])) + " · " + selectedLayer.unit + " · " + variable);
     } catch (error) {
       hideWeatherLayer();
       console.warn("Morocco WX weather layer error:", error);
       setWeatherMapStatus("Weather layer temporarily unavailable");
     }
-  }, [mapStyleLoaded, weatherValidTimes, weatherGridVariables, forecast?.hourly.time, forecast?.timezone, selectedForecastIndex, layer, baseMapStyle]);
+  }, [mapStyleLoaded, weatherValidTimes, weatherGridVariables, forecast?.hourly.time, forecast?.timezone, selectedForecastIndex, layer, baseMapStyle, clockFormat]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -630,13 +697,13 @@ export default function HomePage() {
   return (
     <main dir={languageOptions.find(option => option.value === language)?.dir ?? "ltr"} lang={language} className={`${styles.appShell} ${theme === "light" ? styles.lightTheme : ""}`}>
       <header className={styles.topbar}>
-        <div className={styles.brand}><div className={styles.brandMark}><Activity size={20}/></div><div><div className={styles.brandName}>NORTH AFRICA<span>WX</span></div><div className={styles.brandSub}>FORECAST WORKSTATION</div></div></div>
+        <div className={styles.brand}><div className={styles.brandMark}><Activity size={20}/></div><div><div className={styles.brandName}>NORTH AFRICA <span>WX</span></div><div className={styles.brandSub}>FORECAST WORKSTATION</div></div></div>
         <div className={styles.modelStatus}><span className={styles.liveDot}/><span>{activeForecastModel.label}</span><span className={styles.modelResolution}>{activeForecastModel.resolution.toUpperCase()}</span></div>
         <div className={styles.headerActions}><Button variant="ghost" size="icon-sm" onClick={() => forecastQuery.refetch()} aria-label={t("Refresh forecast")} disabled={forecastQuery.isFetching}><RefreshCw size={16}/></Button><Button variant="ghost" size="icon-sm" onClick={() => { setHelpOpen(true); setSettingsOpen(false); }} aria-label={t("Help and guide")}><HelpCircle size={17}/></Button><Button variant="ghost" size="icon-sm" onClick={() => { setSettingsOpen(true); setHelpOpen(false); }} aria-label="Settings"><Settings size={17}/></Button><Button variant="ghost" size="icon" className={styles.mobileMenu} onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X size={19}/> : <Menu size={19}/>}</Button></div>
-        <div className={styles.topMeta}><span>{t("MODEL DATA")}</span><strong>{forecast ? t("MODEL FORECAST") : forecastQuery.isLoading ? t("CONNECTING") : t("UNAVAILABLE")}</strong><span className={styles.utc}>{forecast?.timezone_abbreviation ?? activeForecastModel.label}</span></div>
+        <div className={styles.topMeta}><span>{t("MODEL DATA")}</span><strong title={forecastQuery.error instanceof Error ? forecastQuery.error.message : undefined}>{forecast ? t("MODEL FORECAST") : forecastQuery.isLoading ? t("CONNECTING") : t("UNAVAILABLE")}</strong><span className={styles.utc}>{forecast?.timezone_abbreviation ?? activeForecastModel.label}</span></div>
       </header>
 
-      <section className={styles.workspace}>
+      <section className={`${styles.workspace} ${menuOpen ? styles.menuOpen : ""}`}>
         <aside className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ""}`}>
           <div className={styles.sideHeading}><span>{t("LOCATION")}</span><span className={styles.countryTag}>{place.country === "Morocco" ? "MA / MOROCCO" : place.country ?? "NORTH AFRICA"}</span></div>
           <div className={styles.searchWrap}><Search size={16}/><Input value={query} onChange={e => { setQuery(e.target.value); setSearchOpen(true); }} onFocus={() => setSearchOpen(true)} placeholder={t("Search North African cities…")} aria-label={t("Search North African cities…")}/><kbd>⌕</kbd></div>
@@ -648,7 +715,7 @@ export default function HomePage() {
           <div className={styles.sidebarFooter}><span>NORTH AFRICA WX</span><span>v0.1 · PREVIEW</span></div>
         </aside>
 
-        <div className={styles.mapArea}>
+        <div className={styles.mapArea} inert={menuOpen}>
           <div className={styles.weatherLayerPicker}>
             <button type="button" className={styles.weatherLayerTrigger} onClick={() => setLayerPickerOpen(open => !open)} aria-expanded={layerPickerOpen} aria-controls="weather-layer-options">
               <span className={styles.weatherLayerTriggerIcon}>{activeLayer.icon}</span>
@@ -702,27 +769,28 @@ export default function HomePage() {
             </div>
             <div className={styles.weatherGlyph}>{weatherIcon(forecast?.hourly.weather_code[selectedForecastIndex] ?? null, 29)}</div>
           </div>
-          <div className={styles.currentReading}><div className={styles.readingMain}><span>{t(activeLayer.label).toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${forecast.hourly.time[selectedForecastIndex]}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div><div><Activity size={15}/><span>Gusts</span><strong>{selectedGust == null ? "—" : windValue(selectedGust)}</strong></div></div></div>
+          <div className={styles.currentReading}><div className={styles.readingMain}><span>{t(activeLayer.label).toUpperCase()}</span><strong>{displayValue}</strong><small>{forecast ? `${activeForecastModel.label} · ${formatForecastDateTime(forecast.hourly.time[selectedForecastIndex], forecast.timezone, clockFormat)}` : forecastQuery.isError ? "Forecast unavailable" : "Fetching model output…"}</small></div><div className={styles.readingMetrics}><div><Wind size={15}/><span>Wind</span><strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></div><div><Droplets size={15}/><span>Rain</span><strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></div><div><Activity size={15}/><span>Gusts</span><strong>{selectedGust == null ? "—" : windValue(selectedGust)}</strong></div></div></div>
           <section className={styles.forecastExplorer} aria-label="Forecast explorer">
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>FORECAST EXPLORER</span><h2>Hourly outlook</h2></div><span className={styles.demoPill}>{forecast ? activeForecastModel.label : "WAITING"}</span></div>
           <div className={styles.forecastDate}>{forecast ? `${selectedDay ? forecastLocalDate(selectedDay).toLocaleDateString([], { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" }).toUpperCase() + " · " : ""}LOCAL TIME · ${forecast.timezone}` : "WAITING FOR MODEL DATA"}</div>
-          <div className={styles.hourStrip}>{(selectedDay ? visibleHourIndices.map((index, position) => ({ index, position })).filter(({ index }) => ["00", "06", "12", "18"].includes(forecast?.hourly.time[index]?.slice(11, 13) ?? "")) : [0, 6, 12, 18, 24, 30, 36, 42].filter(i => i < forecastHours).map(position => ({ index: hourIndices[position], position }))).map(({ index, position }) => <button key={`${forecast?.hourly.time[index] ?? position}`} onClick={() => setHour(position)} className={`${styles.hourCell} ${hour === position ? styles.hourSelected : ""}`}><span>{selectedDay ? forecast?.hourly.time[index]?.slice(11, 16) : hourLabels[position]}</span>{weatherIcon(forecast?.hourly.weather_code[index] ?? null)}<strong>{forecast?.hourly.temperature_2m[index] == null ? "—" : tempValue(forecast.hourly.temperature_2m[index]!)}</strong></button>)}</div>
-          <div className={styles.timelineLabel}><span>{selectedDay ? "EXPLORE THIS DAY · 24 HOURS" : `MOVE THROUGH THE NEXT ${forecastHours} HOURS`}</span><strong>{forecast && visibleHourIndices[hour] != null ? forecastLocalDate(forecast.hourly.time[visibleHourIndices[hour]]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: clockFormat === "12" }) : "--"}</strong></div>
+          {!selectedDay && forecastHours === 48 && forecast && <div className={styles.hourDayHeaders}><span>Day 1 · {forecast.hourly.time[hourIndices[0]]?.slice(0, 10)}</span><span>Day 2 · {forecast.hourly.time[hourIndices[24]]?.slice(0, 10) ?? forecast.hourly.time[hourIndices[0]]?.slice(0, 10)}</span></div>}
+          <div className={styles.hourStrip}>{(selectedDay ? (() => { const matches = visibleHourIndices.map((index, position) => ({ index, position })).filter(({ index }) => ["00", "06", "12", "18"].includes(forecast?.hourly.time[index]?.slice(11, 13) ?? "")); return matches.length ? matches : visibleHourIndices.slice(0, 1).map((index, position) => ({ index, position })); })() : [0, 6, 12, 18, 24, 30, 36, 42].filter(i => i < forecastHours).map(position => ({ index: hourIndices[position], position }))).map(({ index, position }) => <button key={`${forecast?.hourly.time[index] ?? position}`} onClick={() => setHour(position)} className={`${styles.hourCell} ${hour === position ? styles.hourSelected : ""}`}><span>{selectedDay ? forecast && formatForecastTime(forecast.hourly.time[index], forecast.timezone, clockFormat) : hourLabels[position]}</span>{weatherIcon(forecast?.hourly.weather_code[index] ?? null)}<strong>{forecast?.hourly.temperature_2m[index] == null ? "—" : tempValue(forecast.hourly.temperature_2m[index]!)}</strong></button>)}</div>
+          <div className={styles.timelineLabel}><span>{selectedDay ? "EXPLORE THIS DAY · 24 HOURS" : `MOVE THROUGH THE NEXT ${forecastHours} HOURS`}</span><strong>{forecast && visibleHourIndices[hour] != null ? formatForecastTime(forecast.hourly.time[visibleHourIndices[hour]], forecast.timezone, clockFormat, true) : "--"}</strong></div>
           <Slider min={0} max={Math.max(0, visibleHourIndices.length - 1)} step={1} value={[Math.min(hour, Math.max(0, visibleHourIndices.length - 1))]} onValueChange={v => setHour(v[0] ?? 0)} aria-label="Forecast hour" className={styles.timeSlider}/>
           <div className={styles.timeReadings}><span><CloudRain size={14}/> {t("Rain")} <strong>{selectedRain == null ? "—" : rainValue(selectedRain)}</strong></span><span><CloudSnow size={14}/> {t("Snow")} <strong>{selectedSnow == null ? "—" : `${selectedSnow.toFixed(1)} cm`}</strong></span><span><Wind size={14}/> {t("Wind")} <strong>{selectedWind == null ? "—" : windValue(selectedWind)}</strong></span></div>
           <section className={styles.precipChartPanel} aria-label={t("Hourly precipitation analysis")}>
             <div className={styles.precipChartHeading}><strong>{t("Hourly precipitation")}</strong><span>{t("FIRST 24 HOURS")} · {rainUnit === "in" ? "IN" : "MM"}</span></div>
             {precipitationChartRows.length && hasPrecipitationChartValues ? <div className={styles.precipBars} role="img" aria-label={"Hourly precipitation totals. Maximum in this view: " + rainValue(precipitationChartMax)}>
-              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.index} title={row.time.slice(11, 16) + " · " + (row.amount == null ? "Unavailable" : rainValue(row.amount))}>
+              {precipitationChartRows.map(row => <div className={styles.precipBarColumn} key={row.index} title={(forecast ? formatForecastTime(row.time, forecast.timezone, clockFormat) : row.time.slice(11, 16)) + " · " + (row.amount == null ? "Unavailable" : rainValue(row.amount))}>
                 <div className={styles.precipBarTrack}><span style={{ height: Math.max((row.amount ?? 0) > 0 ? 4 : 0, (row.amount ?? 0) / precipitationChartMax * 100) + "%" }}/></div>
-                <small>{row.time.slice(11, 13)}</small>
+                <small>{forecast ? formatForecastTime(row.time, forecast.timezone, clockFormat) : row.time.slice(11, 13)}</small>
               </div>)}
             </div> : <p className={styles.precipChartEmpty}>{precipitationChartRows.length ? "Hourly precipitation values are unavailable for this forecast." : "Hourly precipitation data is loading."}</p>}
           </section>
           <div className={styles.panelDivider}/>
           <div className={styles.forecastHead}><div><span className={styles.panelEyebrow}>EXTENDED</span><h2>{t("Next 5 days")}</h2></div><span className={styles.smallMuted}>{forecast ? activeForecastModel.label : "NO DATA"}</span></div>
-          <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{forecastLocalDate(day.date).toLocaleDateString([], { timeZone: "UTC", weekday: "short" })}</strong><span className={styles.dayIcon}>{weatherIcon(day.weatherCode ?? null, 17)}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) > 0 ? `${day.rain?.toFixed(1)} mm precipitation` : t("Low precipitation")}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
-           {dailyRows[0] && <div className={styles.modelNote}>Today · Sunrise {dailyRows[0].sunrise?.slice(11, 16) ?? "—"} · Sunset {dailyRows[0].sunset?.slice(11, 16) ?? "—"} · Maximum UV {dailyRows[0].uvMax == null ? "—" : dailyRows[0].uvMax.toFixed(1)}</div>}
+          <div className={styles.dayList}>{dailyRows.length ? dailyRows.map(day => <button type="button" className={`${styles.dayRow} ${selectedDay === day.date ? styles.daySelected : ""}`} key={day.date} onClick={() => { setSelectedDay(day.date); setHour(0); }} aria-pressed={selectedDay === day.date} title={`View hourly forecast for ${day.date}`}><strong>{forecastLocalDate(day.date).toLocaleDateString([], { timeZone: "UTC", weekday: "short" })}</strong><span className={styles.dayIcon}>{weatherIcon(day.weatherCode ?? null, 17)}</span><span className={styles.dayCondition}>{(day.snow ?? 0) > 0 ? `${day.snow?.toFixed(1)} cm snow` : (day.rain ?? 0) >= 0.1 ? `${t(weatherCodeLabel(day.weatherCode))} · ${day.rain?.toFixed(1)} mm` : t(weatherCodeLabel(day.weatherCode))}</span><span className={styles.dayTemp}>{day.hi == null ? "—" : tempValue(day.hi)} <i>{day.lo == null ? "—" : tempValue(day.lo)}</i></span></button>) : <div className={styles.dayRow}><span>{forecastQuery.isError ? "Forecast unavailable" : "Loading forecast…"}</span></div>}</div>
+           {dailyRows[0] && <div className={styles.modelNote}>Today · Sunrise {dailyRows[0].sunrise && forecast ? formatForecastTime(dailyRows[0].sunrise, forecast.timezone, clockFormat) : "—"} · Sunset {dailyRows[0].sunset && forecast ? formatForecastTime(dailyRows[0].sunset, forecast.timezone, clockFormat) : "—"} · Maximum UV {dailyRows[0].uvMax == null ? "—" : dailyRows[0].uvMax.toFixed(1)}{dailyRows[0].uvSource === "GFS fallback" ? " · GFS fallback" : ""}</div>}
           <div className={styles.panelFootnote}><span className={styles.infoMark}>i</span><span>{forecast ? "Live point forecasts are from the selected global model via Open-Meteo. The selected weather-map overlay uses ECMWF IFS grid data when its variable and valid time are available. It is a forecast, not live radar." : `Waiting for ${activeForecastModel.label} data. No sample values are being presented as a real forecast.`}</span></div>
           </section>
           <section className={styles.atmospherePanel} aria-label="Atmospheric diagnostics">
@@ -757,12 +825,13 @@ export default function HomePage() {
           <React.Suspense fallback={<section className={styles.atmospherePanel}>Loading upper-air analysis…</section>}><UpperAirPanel latitude={place.coords[1]} longitude={place.coords[0]} selectedTime={forecast?.hourly.time[selectedForecastIndex]} /></React.Suspense>
           <section ref={ensemblePanelRef} className={styles.ensemblePanel} aria-label="Ensemble forecast probabilities">
             <div className={styles.ensembleHeading}><strong>{t("Ensemble outlook")}</strong><span>{t("PROBABILISTIC GUIDANCE")}</span></div>
-            <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${forecastLocalDate(forecast.hourly.time[selectedForecastIndex]).toLocaleString([], { timeZone: "UTC", weekday: "short", hour: "2-digit", minute: "2-digit" })}` : "Waiting for selected forecast time"}</div>
+            <div className={styles.ensembleSubhead}>{forecast?.hourly.time[selectedForecastIndex] ? `Nearest ensemble time · ${formatForecastTime(forecast.hourly.time[selectedForecastIndex], forecast.timezone, clockFormat, true)}` : "Waiting for selected forecast time"}</div>
             {ensembleSpreadSummary.systems > 0 && <div className={styles.ensembleSpread}>
               <strong>Guidance spread · {ensembleSpreadSummary.systems} ensemble systems</strong>
               <span>Precipitation frequency range: {ensembleSpreadSummary.precipitationMin ?? "—"}–{ensembleSpreadSummary.precipitationMax ?? "—"}%</span>
               <span>Combined P10–P90 temperature envelope: {ensembleSpreadSummary.temperatureMin == null || ensembleSpreadSummary.temperatureMax == null ? "—" : Math.round(ensembleSpreadSummary.temperatureMin) + "–" + Math.round(ensembleSpreadSummary.temperatureMax) + "°C"}</span>
-              <small>This is a range across model ensembles, not a calibrated confidence score or a single probability.</small>
+              <span>Inter-model median: {ensembleSpreadSummary.interModelMedian == null ? "—" : ensembleSpreadSummary.interModelMedian.toFixed(1) + "°C"} · IQR: {ensembleSpreadSummary.interModelIqr == null ? "—" : ensembleSpreadSummary.interModelIqr.toFixed(1) + "°C"} · flagged outliers: {ensembleSpreadSummary.outlierCount}</span>
+              <small>Outlier flags identify model medians more than max(3°C, 1.5×IQR) from the inter-model median. No model is removed; this is a diagnostic, not proof that a forecast is wrong.</small>
             </div>}
             {!ensembleEnabled && <p className={styles.ensembleMessage}>Ensemble feeds load when this section comes into view, keeping initial map and forecast loading lighter.</p>}
             {ensembleEnabled && ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
@@ -776,7 +845,7 @@ export default function HomePage() {
                   : `${Math.round(temperatureUnit === "F" ? model.temperatureLow * 9 / 5 + 32 : model.temperatureLow)}–${Math.round(temperatureUnit === "F" ? model.temperatureHigh * 9 / 5 + 32 : model.temperatureHigh)}°${temperatureUnit}`;
                 const chance = (value: number | null) => value == null ? "—" : `${value}%`;
                 return <article className={styles.ensembleModel} key={model.id}>
-                  <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span></div>
+                  <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span>{model.temperatureOutlier && <span style={{ color: "#f0bf65", fontSize: 9, fontWeight: 700 }}>TEMPERATURE OUTLIER</span>}{model.timeOffsetMinutes !== 0 && <small>Time offset {model.timeOffsetMinutes > 0 ? "+" : ""}{model.timeOffsetMinutes} min</small>}</div>
                   <div className={styles.ensembleStats}>
                     <div><span>{t("Precipitation · selected hour")}</span><strong>{chance(model.precipitationChance)}</strong></div>
                     <div><span>{t("Snow · selected hour")}</span><strong>{chance(model.snowChance)}</strong></div>
