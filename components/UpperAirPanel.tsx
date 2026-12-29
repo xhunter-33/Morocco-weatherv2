@@ -5,6 +5,10 @@ import styles from "./UpperAirPanel.module.css";
 function valueText(value: number | null | undefined, suffix: string, digits = 0) {
   return value == null || !Number.isFinite(value) ? "—" : value.toFixed(digits) + suffix;
 }
+function compassDirection(degrees: number | null | undefined): string {
+  if (degrees == null || !Number.isFinite(degrees)) return "direction unavailable";
+  return ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(degrees / 22.5) % 16];
+}
 
 export default function UpperAirPanel({
   latitude,
@@ -59,9 +63,10 @@ export default function UpperAirPanel({
     {data && selected >= 0 && <div className={styles.grid}>
       <div><span>850 hPa temperature</span><strong>{valueText(read("temperature_850hPa"), " °C", 1)}</strong><small>Approx. 1.5 km above sea level</small></div>
       <div><span>850 hPa humidity</span><strong>{valueText(read("relative_humidity_850hPa"), "%")}</strong><small>Relative humidity</small></div>
-      <div><span>850 hPa wind</span><strong>{valueText(read("wind_speed_850hPa"), " km/h")}</strong><small>{valueText(read("wind_direction_850hPa"), "°")} direction</small></div>
+      <div><span>850 hPa wind</span><strong>{valueText(read("wind_speed_850hPa"), " km/h")}</strong><small>{valueText(read("wind_direction_850hPa"), "°")} · {compassDirection(read("wind_direction_850hPa"))}</small></div>
       <div><span>700 hPa vertical velocity</span><strong>{valueText(read("vertical_velocity_700hPa"), " m/s", 2)}</strong><small>Model-derived vertical motion</small></div>
       <div><span>500 hPa geopotential height</span><strong>{valueText(read("geopotential_height_500hPa"), " m")}</strong><small>Mid-tropospheric height field</small></div>
+      <div><span>500 hPa temperature</span><strong>{valueText(read("temperature_500hPa"), " °C", 1)}</strong><small>Mid-tropospheric thermal structure</small></div>
     </div>}
     <p className={styles.footnote}>These are pressure-level model fields from ECMWF IFS 0.25° (about 25 km), not the 9 km HRES surface grid and not direct balloon or station observations. Pressure-level altitude varies with atmospheric conditions.</p>
   </section>;

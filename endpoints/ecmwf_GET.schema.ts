@@ -44,6 +44,7 @@ export const forecastResponseSchema = z.object({
   hourly: hourlySchema,
   daily: z.object({
     time: z.array(z.string()),
+    weather_code: numericSeries,
     temperature_2m_max: numericSeries,
     temperature_2m_min: numericSeries,
     precipitation_sum: numericSeries,
@@ -101,7 +102,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     latitude: String(valid.latitude),
     longitude: String(valid.longitude),
     hourly: requestedHourly.join(","),
-    daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max",
     forecast_days: "7",
     timezone: "auto",
     wind_speed_unit: "kmh",
@@ -137,6 +138,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     hourly: z.object({ time: z.array(z.string()) }).passthrough(),
     daily: z.object({
       time: z.array(z.string()),
+      weather_code: numericSeries,
       temperature_2m_max: numericSeries,
       temperature_2m_min: numericSeries,
       precipitation_sum: numericSeries,
@@ -176,6 +178,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
 
   assertAlignedSeries(hourlyTime, normalizedHourly);
   assertAlignedSeries(envelope.data.daily.time, {
+    weather_code: envelope.data.daily.weather_code,
     temperature_2m_max: envelope.data.daily.temperature_2m_max,
     temperature_2m_min: envelope.data.daily.temperature_2m_min,
     precipitation_sum: envelope.data.daily.precipitation_sum,
