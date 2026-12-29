@@ -56,12 +56,12 @@ export default function Meteogram({
         <path d={cloudPath} fill="#8096b0" opacity=".22" />
         {rainBars.map(bar => <rect key={bar.index} x={bar.x} y={bar.y} width={Math.max(2, 10 - count / 9)} height={bar.height} rx="1.5" fill="#45b8d1"><title>{times[bar.index]} · precipitation {bar.value.toFixed(1)} mm</title></rect>)}
         {tempPath && <path d={tempPath} fill="none" stroke="#f0b85a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />}
-        {temperature.slice(0, count).map((value, index) => finite(value) && index % tickStep === 0 ? <circle key={index} cx={x(index)} cy={tempY(value)} r="3" fill="#f0b85a"><title>{times[index]} · {value.toFixed(1)}${unitLabel}</title></circle> : null)}
-        {windDirection.slice(0, count).map((direction, index) => finite(direction) && index % tickStep === 0 ? <text key={index} x={x(index)} y="151" textAnchor="middle" fill="#a9c8d8" fontSize="13" transform={`rotate(${direction} ${x(index)} 146)`}><title>{times[index]} · wind ${finite(windSpeed[index]) ? windSpeed[index].toFixed(0) : "—"} km/h · direction ${direction.toFixed(0)}°</title>↗</text> : null)}
+        {temperature.slice(0, count).map((value, index) => finite(value) && index % tickStep === 0 ? <circle key={index} cx={x(index)} cy={tempY(value)} r="3" fill="#f0b85a"><title>{times[index]} · {value.toFixed(1)}{unitLabel}</title></circle> : null)}
+        {windDirection.slice(0, count).map((direction, index) => finite(direction) && index % tickStep === 0 ? <text key={index} x={x(index)} y="151" textAnchor="middle" fill="#a9c8d8" fontSize="13" transform={`rotate(${(direction + 180) % 360} ${x(index)} 146)`}><title>{times[index]} · wind ${finite(windSpeed[index]) ? windSpeed[index].toFixed(0) : "—"} km/h · direction ${direction.toFixed(0)}°</title>↗</text> : null)}
         {temperature.slice(0, count).map((value, index) => finite(value) && index % tickStep === 0 ? <text key={`label-${index}`} x={x(index)} y="13" textAnchor="middle" fill="#e9c47f" fontSize="10">{Math.round(value)}°</text> : null)}
         {times.map((time, index) => index % tickStep === 0 ? <text key={`time-${index}`} x={x(index)} y="220" textAnchor="middle" fill="#8da4b5" fontSize="9">{time}</text> : null)}
       </svg>
-      <p style={{ margin: "4px 0 0", color: "#7894a7", fontSize: 9, lineHeight: 1.45 }}>Precipitation bars show hourly totals (mm). Cloud ribbon shows cloud cover (%). Wind arrows show direction; hover/tap markers for speed. Forecast guidance, not observations.</p>
+      <p style={{ margin: "4px 0 0", color: "#7894a7", fontSize: 9, lineHeight: 1.45 }}>Precipitation bars show hourly totals (mm). Cloud ribbon shows cloud cover (%). Wind arrows point downwind; hover/tap markers for speed and source direction. Forecast guidance, not observations.</p>
     </section>
   );
 }
