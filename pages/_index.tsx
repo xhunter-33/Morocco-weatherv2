@@ -682,7 +682,7 @@ export default function HomePage() {
       console.warn("Morocco WX weather layer error:", error);
       setWeatherMapStatus("Weather layer temporarily unavailable");
     }
-  }, [mapStyleLoaded, weatherValidTimes, weatherGridVariables, forecast?.hourly.time, forecast?.timezone, selectedForecastIndex, layer, baseMapStyle]);
+  }, [mapStyleLoaded, weatherValidTimes, weatherGridVariables, forecast?.hourly.time, forecast?.timezone, selectedForecastIndex, layer, baseMapStyle, clockFormat]);
 
   useEffect(() => {
     const map = mapRef.current;
