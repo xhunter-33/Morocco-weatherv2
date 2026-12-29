@@ -71,7 +71,7 @@ function dayLabel(date: string) {
 export default function MapLegendTimeline({ layer, hours, selectedTime, darkMap, onSelectHour }: Props) {
   const selectedHourRef = useRef<HTMLButtonElement | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [showLegend, setShowLegend] = useState(false);
+  const [showLegend, setShowLegend] = useState(true);
   const currentHourIndex = useMemo(() => hours.findIndex(point => point.time === selectedTime), [hours, selectedTime]);
   const days = useMemo(() => {
     const grouped = new Map<string, HourPoint[]>();
