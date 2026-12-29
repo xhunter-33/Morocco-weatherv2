@@ -183,7 +183,9 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   const hourlyTime = normalizeApiTimes(envelope.data.hourly.time, apiTimezone);
   const normalizedDaily = {
     ...envelope.data.daily,
-    time: normalizeApiTimes(envelope.data.daily.time, apiTimezone),
+    // Daily API timestamps are Unix seconds too, but the app's daily keys
+    // are calendar dates. Keep them date-only so they match hourly local dates.
+    time: normalizeApiTimes(envelope.data.daily.time, apiTimezone).map(value => value.slice(0, 10)),
     sunrise: normalizeApiTimes(envelope.data.daily.sunrise, apiTimezone),
     sunset: normalizeApiTimes(envelope.data.daily.sunset, apiTimezone),
   };
