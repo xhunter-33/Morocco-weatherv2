@@ -93,7 +93,7 @@ try {
   }, null, { timeout: 65000 });
   const forecastStatus = (await status.textContent())?.trim();
   if (forecastStatus !== "MODEL FORECAST") {
-    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
+    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). Forecast detail: ${await status.getAttribute("title") ?? "none"}. API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
   }
   console.log("PASS point forecast reaches the ready UI");
   await captureRuntime("live forecast");
