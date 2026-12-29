@@ -86,6 +86,18 @@ try {
   console.log("PASS map tap selects a coordinate forecast without city-dot markers");
   await captureRuntime("map coordinate selection");
 
+  const status = page.locator("[class*=\"topMeta\"] strong").first();
+  await page.waitForFunction(() => {
+    const node = document.querySelector('[class*="topMeta"] strong');
+    return !!node && node.textContent?.trim() !== "CONNECTING";
+  }, null, { timeout: 65000 });
+  const forecastStatus = (await status.textContent())?.trim();
+  if (forecastStatus !== "MODEL FORECAST") {
+    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
+  }
+  console.log("PASS point forecast reaches the ready UI");
+  await captureRuntime("live forecast");
+
   const layerTrigger = page.getByRole("button", { name: /WEATHER LAYER/ });
   await layerTrigger.click();
   await page.getByRole("button", { name: /Rain.*mm\/h/ }).click();
@@ -221,18 +233,6 @@ try {
   await pauseAnimation.click();
   console.log("PASS forecast playback advances map and point forecast frames and pauses on demand");
 
-
-  const status = page.locator("[class*=\"topMeta\"] strong").first();
-  await page.waitForFunction(() => {
-    const node = document.querySelector('[class*="topMeta"] strong');
-    return !!node && node.textContent?.trim() !== "CONNECTING";
-  }, null, { timeout: 65000 });
-  const forecastStatus = (await status.textContent())?.trim();
-  if (forecastStatus !== "MODEL FORECAST") {
-    throw new Error(`Point forecast did not reach ready state (status: ${forecastStatus ?? "missing"}). API responses: ${JSON.stringify(forecastResponses)}. Failed requests: ${JSON.stringify(requestFailures)}. Browser errors: ${JSON.stringify(pageErrors)}`);
-  }
-  console.log("PASS point forecast reaches the ready UI");
-  await captureRuntime("live forecast");
 
   await layerTrigger.click();
   await page.getByRole("button", { name: /Temperature.*°C/ }).click();
