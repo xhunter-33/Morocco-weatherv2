@@ -161,7 +161,7 @@ try {
     const expectedDateLabel = await page.evaluate(date => new Intl.DateTimeFormat(undefined, {
       weekday: "short", day: "2-digit", month: "short", timeZone: "UTC",
     }).format(new Date(date + "T12:00:00Z")), nextForecastDate);
-    if (!selectedReading?.includes(expectedDateLabel) || /\\d{4}-\\d{2}-\\d{2}T/.test(selectedReading)) {
+    if (!selectedReading?.includes(expectedDateLabel) || /\d{4}-\d{2}-\d{2}T/.test(selectedReading)) {
       throw new Error(`Selecting a daily forecast did not sync the formatted point forecast date: ${nextForecastDate} / ${expectedDateLabel} / ${selectedReading}`);
     }
     console.log("PASS daily forecast selection syncs the hourly point forecast");
