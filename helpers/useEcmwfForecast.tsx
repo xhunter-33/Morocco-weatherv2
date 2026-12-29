@@ -22,6 +22,20 @@ export type EnsembleForecast = {
   hourly: Record<string, unknown[]> & { time: string[] };
 };
 
+function normalizeEnsembleTimestamp(value: string | number, timezone: string): string {
+  if (typeof value === "string") return value;
+  const epochMs = value * 1000;
+  const effectiveTimezone = timezone === "Africa/Casablanca" && epochMs >= Date.UTC(2026, 8, 20)
+    ? "UTC"
+    : timezone;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: effectiveTimezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(epochMs));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
 const ensembleModels = [
   { id: "ecmwf_ifs025_ensemble", label: "ECMWF IFS ENS" },
   { id: "ecmwf_aifs025_ensemble", label: "ECMWF AIFS ENS" },
@@ -45,6 +59,7 @@ async function fetchEnsembleModel(
     hourly: "temperature_2m,precipitation,rain,snowfall",
     forecast_days: "7",
     timezone: "auto",
+    timeformat: "unixtime",
     cell_selection: "land",
   });
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(25_000)]);
@@ -55,13 +70,14 @@ async function fetchEnsembleModel(
   if (!response.ok) {
     throw new Error(`${model.label} returned HTTP ${response.status}`);
   }
-  const raw = await response.json() as { hourly?: Record<string, unknown> };
+  const raw = await response.json() as { timezone?: string; hourly?: Record<string, unknown> };
   const source = raw.hourly;
+  const timezone = raw.timezone ?? "UTC";
   if (!source || !Array.isArray(source.time) || source.time.length === 0 ||
-      !source.time.every((value): value is string => typeof value === "string")) {
+      !source.time.every((value): value is string | number => typeof value === "string" || (typeof value === "number" && Number.isFinite(value)))) {
     throw new Error(`${model.label} returned an invalid hourly timeline`);
   }
-  const time = source.time as string[];
+  const time = source.time.map(value => normalizeEnsembleTimestamp(value, timezone));
   const hourly: Record<string, unknown[]> & { time: string[] } = { time };
   for (const [key, value] of Object.entries(source)) {
     if (key === "time" || !Array.isArray(value)) continue;
