@@ -248,14 +248,17 @@ export default function HomePage() {
     const targetTime = forecast?.hourly.time[selectedForecastIndex];
     if (!targetTime || !ensembleQuery.data?.length) return [];
     const targetMs = Date.parse(targetTime);
-    return ensembleQuery.data.map(dataset => {
+    const rows = ensembleQuery.data.map(dataset => {
       let nearestIndex = 0;
       let nearestGap = Number.POSITIVE_INFINITY;
       dataset.hourly.time.forEach((time, index) => {
         const gap = Math.abs(Date.parse(time) - targetMs);
         if (gap < nearestGap) { nearestGap = gap; nearestIndex = index; }
       });
-      if (nearestGap > 6 * 60 * 60 * 1000) return null;
+      // Compare only genuinely aligned valid hours. A six-hour tolerance can
+      // mix different parts of a changing temperature curve and create false
+      // inter-model outliers. Open-Meteo interpolates ensemble output hourly.
+      if (nearestGap > 90 * 60 * 1000) return null;
       const memberSeries = (variable: string) => Object.entries(dataset.hourly)
         .filter(([key, values]) => new RegExp("^" + variable + "_member\\d+$").test(key) && Array.isArray(values))
         .map(([, values]) => values as unknown[]);
@@ -304,7 +307,9 @@ export default function HomePage() {
         label: dataset.label,
         members: temperatures.length,
         temperatureLow: quantile(temperatures, 0.1),
+        temperatureMedian: quantile(temperatures, 0.5),
         temperatureHigh: quantile(temperatures, 0.9),
+        timeOffsetMinutes: Math.round((Date.parse(dataset.hourly.time[nearestIndex]) - targetMs) / 60_000),
         precipitationChance: probability(precipitation, value => value > 0.1),
         snowChance: probability(snowfall, value => value > 0.1),
         freezingChance: probability(temperatures, value => value <= 0),
@@ -317,16 +322,40 @@ export default function HomePage() {
         snow24hRange: range(snow24h),
       };
     }).filter((row): row is NonNullable<typeof row> => row !== null && row.members > 0);
+    const modelMedians = rows.map(row => row.temperatureMedian).filter((value): value is number => value != null);
+    const sortedMedians = [...modelMedians].sort((a, b) => a - b);
+    const acrossQuantile = (fraction: number) => sortedMedians.length
+      ? sortedMedians[Math.min(sortedMedians.length - 1, Math.max(0, Math.round((sortedMedians.length - 1) * fraction)))]
+      : null;
+    const interModelMedian = acrossQuantile(0.5);
+    const interModelIqr = acrossQuantile(0.75) != null && acrossQuantile(0.25) != null
+      ? acrossQuantile(0.75)! - acrossQuantile(0.25)!
+      : null;
+    const outlierThreshold = interModelIqr == null ? 3 : Math.max(3, 1.5 * interModelIqr);
+    return rows.map(row => ({
+      ...row,
+      temperatureOutlier: modelMedians.length >= 4 && interModelMedian != null &&
+        row.temperatureMedian != null && Math.abs(row.temperatureMedian - interModelMedian) > outlierThreshold,
+    }));
   }, [ensembleQuery.data, forecast?.hourly.time, selectedForecastIndex]);
   const ensembleSpreadSummary = useMemo(() => {
     const precipitationValues = ensembleRows.map(row => row.precipitationChance).filter((value): value is number => value != null);
     const lows = ensembleRows.map(row => row.temperatureLow).filter((value): value is number => value != null);
     const highs = ensembleRows.map(row => row.temperatureHigh).filter((value): value is number => value != null);
+    const modelMedians = ensembleRows.map(row => row.temperatureMedian).filter((value): value is number => value != null).sort((a, b) => a - b);
+    const quantile = (fraction: number) => modelMedians.length
+      ? modelMedians[Math.min(modelMedians.length - 1, Math.max(0, Math.round((modelMedians.length - 1) * fraction)))]
+      : null;
+    const interModelMedian = quantile(0.5);
+    const interModelIqr = quantile(0.75) != null && quantile(0.25) != null ? quantile(0.75)! - quantile(0.25)! : null;
     return {
       precipitationMin: precipitationValues.length ? Math.min(...precipitationValues) : null,
       precipitationMax: precipitationValues.length ? Math.max(...precipitationValues) : null,
       temperatureMin: lows.length ? Math.min(...lows) : null,
       temperatureMax: highs.length ? Math.max(...highs) : null,
+      interModelMedian,
+      interModelIqr,
+      outlierCount: ensembleRows.filter(row => row.temperatureOutlier).length,
       systems: ensembleRows.length,
     };
   }, [ensembleRows]);
@@ -794,7 +823,8 @@ export default function HomePage() {
               <strong>Guidance spread · {ensembleSpreadSummary.systems} ensemble systems</strong>
               <span>Precipitation frequency range: {ensembleSpreadSummary.precipitationMin ?? "—"}–{ensembleSpreadSummary.precipitationMax ?? "—"}%</span>
               <span>Combined P10–P90 temperature envelope: {ensembleSpreadSummary.temperatureMin == null || ensembleSpreadSummary.temperatureMax == null ? "—" : Math.round(ensembleSpreadSummary.temperatureMin) + "–" + Math.round(ensembleSpreadSummary.temperatureMax) + "°C"}</span>
-              <small>This is a range across model ensembles, not a calibrated confidence score or a single probability.</small>
+              <span>Inter-model median: {ensembleSpreadSummary.interModelMedian == null ? "—" : ensembleSpreadSummary.interModelMedian.toFixed(1) + "°C"} · IQR: {ensembleSpreadSummary.interModelIqr == null ? "—" : ensembleSpreadSummary.interModelIqr.toFixed(1) + "°C"} · flagged outliers: {ensembleSpreadSummary.outlierCount}</span>
+              <small>Outlier flags identify model medians more than max(3°C, 1.5×IQR) from the inter-model median. No model is removed; this is a diagnostic, not proof that a forecast is wrong.</small>
             </div>}
             {!ensembleEnabled && <p className={styles.ensembleMessage}>Ensemble feeds load when this section comes into view, keeping initial map and forecast loading lighter.</p>}
             {ensembleEnabled && ensembleQuery.isLoading && !ensembleRows.length && <p className={styles.ensembleMessage}>Loading global ensemble guidance…</p>}
@@ -808,7 +838,7 @@ export default function HomePage() {
                   : `${Math.round(temperatureUnit === "F" ? model.temperatureLow * 9 / 5 + 32 : model.temperatureLow)}–${Math.round(temperatureUnit === "F" ? model.temperatureHigh * 9 / 5 + 32 : model.temperatureHigh)}°${temperatureUnit}`;
                 const chance = (value: number | null) => value == null ? "—" : `${value}%`;
                 return <article className={styles.ensembleModel} key={model.id}>
-                  <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span></div>
+                  <div className={styles.ensembleModelTitle}><strong>{model.label}</strong><span>{model.members} scenarios</span>{model.temperatureOutlier && <span style={{ color: "#f0bf65", fontSize: 9, fontWeight: 700 }}>TEMPERATURE OUTLIER</span>}{model.timeOffsetMinutes !== 0 && <small>Time offset {model.timeOffsetMinutes > 0 ? "+" : ""}{model.timeOffsetMinutes} min</small>}</div>
                   <div className={styles.ensembleStats}>
                     <div><span>{t("Precipitation · selected hour")}</span><strong>{chance(model.precipitationChance)}</strong></div>
                     <div><span>{t("Snow · selected hour")}</span><strong>{chance(model.snowChance)}</strong></div>
