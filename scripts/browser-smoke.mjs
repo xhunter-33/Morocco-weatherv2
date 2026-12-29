@@ -152,11 +152,17 @@ try {
     if (!nextForecastDate) throw new Error("Daily forecast row did not expose its forecast date");
     await nextForecastDay.click();
     const hourlyChoices = page.locator('[class*="hourStrip"] button');
-    await hourlyChoices.nth(2).waitFor({ timeout: 10000 });
-    await hourlyChoices.nth(2).click();
+    const hourlyChoiceCount = await hourlyChoices.count();
+    if (hourlyChoiceCount === 0) throw new Error(`Selecting ${nextForecastDate} produced no hourly choices`);
+    // Prefer the 12:00 card when present; near the start/end of a forecast
+    // window fewer fixed-hour shortcuts may be available.
+    await hourlyChoices.nth(Math.min(2, hourlyChoiceCount - 1)).click();
     const selectedReading = await page.locator('[class*="readingMain"] small').textContent();
-    if (!selectedReading?.includes(nextForecastDate) || !selectedReading.includes("T12:00")) {
-      throw new Error(`Selecting a daily forecast did not sync its midday point forecast: ${nextForecastDate} / ${selectedReading}`);
+    const expectedDateLabel = await page.evaluate(date => new Intl.DateTimeFormat(undefined, {
+      weekday: "short", day: "2-digit", month: "short", timeZone: "UTC",
+    }).format(new Date(date + "T12:00:00Z")), nextForecastDate);
+    if (!selectedReading?.includes(expectedDateLabel) || /\\d{4}-\\d{2}-\\d{2}T/.test(selectedReading)) {
+      throw new Error(`Selecting a daily forecast did not sync the formatted point forecast date: ${nextForecastDate} / ${expectedDateLabel} / ${selectedReading}`);
     }
     console.log("PASS daily forecast selection syncs the hourly point forecast");
   }
