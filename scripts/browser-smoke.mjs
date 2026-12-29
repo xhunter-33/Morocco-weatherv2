@@ -182,6 +182,14 @@ try {
     }
     console.log("PASS daily forecast selection syncs the hourly point forecast");
   }
+  const forecastDetailGroup = page.getByRole("group", { name: "Forecast detail level" });
+  await forecastDetailGroup.getByRole("button", { name: "Pro" }).click();
+  const meteogram = page.locator('[aria-label="48-hour weather meteogram"]');
+  await meteogram.waitFor({ timeout: 10000 });
+  if (await meteogram.locator("svg").count() !== 1) throw new Error("Pro view did not render the SVG meteogram");
+  await forecastDetailGroup.getByRole("button", { name: "Simple" }).click();
+  await meteogram.waitFor({ state: "detached", timeout: 5000 });
+  console.log("PASS Simple / Pro switch shows and hides the SVG meteogram");
   const layerCases = [
     { name: /Temperature.*°C/, label: "Temperature colour scale", unit: "°C", variable: "temperature_2m" },
     { name: /Wind.*m\/s/, label: "Wind colour scale", unit: "m/s", variable: "wind_speed_10m" },
