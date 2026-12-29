@@ -152,8 +152,16 @@ try {
     if (!nextForecastDate) throw new Error("Daily forecast row did not expose its forecast date");
     await nextForecastDay.click();
     const hourlyChoices = page.locator('[class*="hourStrip"] button');
+    // React must commit the selected-day state before the derived hourly
+    // shortcuts exist. Wait for the UI rather than sampling the DOM immediately
+    // after the click (which races the state update on slower CI runners).
+    await page.waitForFunction(date => {
+      const heading = document.querySelector('[class*="forecastDate"]');
+      const choices = document.querySelectorAll('[class*="hourStrip"] button');
+      return !!heading?.textContent?.includes(date) && choices.length > 0;
+    }, nextForecastDate, { timeout: 10000 });
     const hourlyChoiceCount = await hourlyChoices.count();
-    if (hourlyChoiceCount === 0) throw new Error(`Selecting ${nextForecastDate} produced no hourly choices`);
+    if (hourlyChoiceCount === 0) throw new Error(`Selecting ${nextForecastDate} produced no hourly choices after the UI updated`);
     // Prefer the 12:00 card when present; near the start/end of a forecast
     // window fewer fixed-hour shortcuts may be available.
     await hourlyChoices.nth(Math.min(2, hourlyChoiceCount - 1)).click();
