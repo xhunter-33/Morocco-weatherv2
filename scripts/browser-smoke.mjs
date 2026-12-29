@@ -156,12 +156,20 @@ try {
     // shortcuts exist. Wait for the UI rather than sampling the DOM immediately
     // after the click (which races the state update on slower CI runners).
     await page.waitForFunction(date => {
-      const heading = document.querySelector('[class*="forecastDate"]');
-      const choices = document.querySelectorAll('[class*="hourStrip"] button');
-      return !!heading?.textContent?.includes(date) && choices.length > 0;
+      const rows = Array.from(document.querySelectorAll('[class*="dayList"] [class*="dayRow"]'));
+      return rows.some(row => row.getAttribute("aria-pressed") === "true" && row.getAttribute("title")?.includes(date));
     }, nextForecastDate, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelectorAll('[class*="hourStrip"] button').length > 0, null, { timeout: 5000 }).catch(async () => {
+      const diagnostics = await page.evaluate(() => ({
+        heading: document.querySelector('[class*="forecastDate"]')?.textContent,
+        selectedDay: Array.from(document.querySelectorAll('[class*="dayList"] [class*="dayRow"]')).find(row => row.getAttribute("aria-pressed") === "true")?.getAttribute("title"),
+        hourlyChoices: document.querySelectorAll('[class*="hourStrip"] button').length,
+        timeline: document.querySelector('[class*="timelineLabel"]')?.textContent,
+      }));
+      throw new Error(`Selected ${nextForecastDate} but no hourly shortcuts appeared: ${JSON.stringify(diagnostics)}`);
+    });
     const hourlyChoiceCount = await hourlyChoices.count();
-    if (hourlyChoiceCount === 0) throw new Error(`Selecting ${nextForecastDate} produced no hourly choices after the UI updated`);
+    if (hourlyChoiceCount === 0) throw new Error(`Selecting ${nextForecastDate} produced no hourly choices after the selected-day state committed`);
     // Prefer the 12:00 card when present; near the start/end of a forecast
     // window fewer fixed-hour shortcuts may be available.
     await hourlyChoices.nth(Math.min(2, hourlyChoiceCount - 1)).click();
