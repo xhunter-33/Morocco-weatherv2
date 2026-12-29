@@ -175,7 +175,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
   }).safeParse(raw);
 
   if (!envelope.success) {
-    throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
+    throw new Error(`Weather model ${valid.model} returned an unexpected response envelope: ${JSON.stringify(envelope.error.issues)}`);
   }
 
   const apiTimezone = envelope.data.timezone;
@@ -230,7 +230,7 @@ export const getForecast = async (input: InputType, init?: RequestInit): Promise
     daily: normalizedDaily,
   });
   if (!parsed.success) {
-    throw new Error(`Weather model ${valid.model} returned data in an unexpected format.`);
+    throw new Error(`Weather model ${valid.model} returned invalid normalized data: ${JSON.stringify(parsed.error.issues)}`);
   }
 
   return parsed.data;
